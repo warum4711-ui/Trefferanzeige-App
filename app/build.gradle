@@ -1,0 +1,46 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "at.kellerberg.trefferanzeige"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "at.kellerberg.trefferanzeige"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // Fester Schlüssel im Repo: jede neue Version lässt sich über die alte installieren
+    signingConfigs {
+        verein {
+            storeFile file("trefferanzeige.keystore")
+            storePassword "kellerberg"
+            keyAlias "trefferanzeige"
+            keyPassword "kellerberg"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.verein
+        }
+        debug {
+            signingConfig signingConfigs.verein
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
