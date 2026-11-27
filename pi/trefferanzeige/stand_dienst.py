@@ -150,13 +150,20 @@ def baue_stand_app(st):
 def main():
     p = argparse.ArgumentParser(description="Stand-Dienst (Kamera + Auswertung)")
     p.add_argument("--quelle", default="pi", help="pi | USB-Nummer | Videodatei")
-    p.add_argument("--breite", type=int, default=2028)
-    p.add_argument("--hoehe", type=int, default=1520)
+    p.add_argument("--breite", type=int, default=4056, help="Kamera-Auflösung (100-mm-Objektiv: 4056)")
+    p.add_argument("--hoehe", type=int, default=3040, help="Kamera-Auflösung (100-mm-Objektiv: 3040)")
     p.add_argument("--drehen", type=int, default=0, choices=[0, 90, 180, 270])
     p.add_argument("--mittelung", type=int, default=3)
     p.add_argument("--port", type=int, default=8081)
     a = p.parse_args()
-    st = Stand(ta.Bildquelle(a.quelle, a.breite, a.hoehe, a.mittelung, drehen=a.drehen))
+    try:
+        quelle = ta.Bildquelle(a.quelle, a.breite, a.hoehe, a.mittelung, drehen=a.drehen)
+    except (Exception, SystemExit) as e:   # ohne Kamera trotzdem starten, Zentrale zeigt den Fehler
+        print("FEHLER Kamera:", e)
+        from zentrale import KeineKamera
+        quelle = KeineKamera("Kamera nicht gefunden – Strom ab, Kamerakabel an beiden Enden prüfen, "
+                             "dann neu starten (%s)" % str(e)[:80])
+    st = Stand(quelle)
     print("Stand-Dienst auf Port %d" % a.port)
     baue_stand_app(st).run(host="0.0.0.0", port=a.port, threaded=True)
 

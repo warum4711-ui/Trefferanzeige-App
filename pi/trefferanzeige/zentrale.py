@@ -1203,8 +1203,8 @@ def main():
                    help="Kamera an diesem Pi zusätzlich als Stand STANDNR betreiben")
     p.add_argument("--drehen", type=int, default=0, choices=[0, 90, 180, 270])
     p.add_argument("--quelle", default="pi")
-    p.add_argument("--breite", type=int, default=2028, help="Kamera-Auflösung (100-mm-Objektiv: 4056)")
-    p.add_argument("--hoehe", type=int, default=1520, help="Kamera-Auflösung (100-mm-Objektiv: 3040)")
+    p.add_argument("--breite", type=int, default=4056, help="Kamera-Auflösung (Standard: volle Auflösung für das 100-mm-Objektiv)")
+    p.add_argument("--hoehe", type=int, default=3040, help="Kamera-Auflösung (Standard: volle Auflösung)")
     p.add_argument("--mittelung", type=int, default=3)
     a = p.parse_args()
     if a.lokal:

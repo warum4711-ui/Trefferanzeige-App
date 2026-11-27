@@ -9,7 +9,7 @@ After=network-online.target
 [Service]
 User=pi
 WorkingDirectory=/home/pi/trefferanzeige
-ExecStart=/usr/bin/python3 /home/pi/trefferanzeige/stand_dienst.py
+ExecStart=/usr/bin/python3 /home/pi/trefferanzeige/stand_dienst.py --breite 4056 --hoehe 3040
 Restart=always
 RestartSec=3
 
