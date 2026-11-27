@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="theme-color" content="#14171c">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Trefferanzeige</title>
+<style>
+:root{--bg:#14171c;--panel:#1f242c;--panel2:#2a313b;--text:#eef1f5;--dim:#9aa4b2;--acc:#2f81f7;--ok:#22a356;--warn:#e0a100;--bad:#d64545;--rad:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:18px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.screen{display:none;height:calc(var(--vh,1vh)*100);overflow-y:auto;padding:24px 28px calc(24px + env(safe-area-inset-bottom,0px));flex-direction:column;gap:18px}
+.screen.on{display:flex}
+h1{font-size:34px;margin:0}h2{font-size:26px;margin:0}
+.kopf{display:flex;align-items:center;gap:16px}.kopf .rechts{margin-left:auto}
+.dim{color:var(--dim)}
+button,.btn{font:inherit;color:var(--text);background:var(--panel2);border:0;border-radius:var(--rad);padding:16px 22px;min-height:64px;cursor:pointer;font-size:20px;font-weight:600}
+button:active{filter:brightness(1.3)}
+button.acc{background:var(--acc)}button.ok{background:var(--ok)}button.bad{background:var(--bad)}button.warn{background:var(--warn);color:#111}
+button.gross{font-size:30px;min-height:120px}
+button.klein{min-height:48px;padding:8px 14px;font-size:17px}
+button:disabled{opacity:.35}
+.raster{display:grid;gap:18px}
+.r3{grid-template-columns:repeat(3,1fr)}.r4{grid-template-columns:repeat(4,1fr)}.r2{grid-template-columns:repeat(2,1fr)}
+.liste{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:6px}
+.zeile{background:var(--panel);border-radius:var(--rad);padding:14px 18px;display:flex;align-items:center;gap:14px;min-height:64px;font-size:20px}
+.zeile.sel{outline:3px solid var(--acc);background:#1d2f4a}
+.zeile .rechts{margin-left:auto;display:flex;gap:10px}
+input,select{font:inherit;font-size:22px;color:var(--text);background:var(--panel2);border:2px solid #3a4350;border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+input:focus{border-color:var(--acc);outline:0}
+label{display:flex;flex-direction:column;gap:6px;color:var(--dim);font-size:16px}
+.fuss{display:flex;gap:14px}.fuss .rechts{margin-left:auto;display:flex;gap:14px}
+/* Lauf */
+#s-lauf{padding:12px;flex-direction:row;gap:12px}
+#bildbox{flex:1;display:flex;align-items:center;justify-content:center;background:#000;border-radius:var(--rad);overflow:hidden;position:relative}
+#ziel{max-width:100%;max-height:calc(var(--vh,1vh)*100 - 24px);display:block}
+#bildhinweis{position:absolute;top:12px;left:12px;background:#000a;padding:8px 14px;border-radius:10px;font-size:20px;display:none}
+#panel{width:clamp(360px,30vw,520px);display:flex;flex-direction:column;gap:10px;background:var(--panel);border-radius:var(--rad);padding:16px;overflow:hidden}
+#p-name{font-size:clamp(24px,2.6vw,34px);font-weight:700;line-height:1.1}
+#p-info{color:var(--dim);font-size:18px}
+#p-abschnitt{font-size:24px;font-weight:700}
+#p-zeit{font-size:clamp(34px,4vw,52px);font-weight:800;text-align:center;font-variant-numeric:tabular-nums;line-height:1}
+#p-zeit.knapp{color:var(--bad)}
+#p-schuesse{display:flex;flex-wrap:wrap;gap:8px}
+.wert{min-width:clamp(48px,4.4vw,64px);height:clamp(48px,4.4vw,64px);border-radius:12px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;position:relative;padding:0 6px}
+.wert.neu{background:#5a1f1f}.wert.sel{outline:4px solid var(--warn)}
+.wert small{position:absolute;top:2px;left:5px;font-size:12px;color:var(--dim);font-weight:400}
+.wert.knapp::after{content:"!";position:absolute;top:0;right:5px;font-size:16px;color:var(--warn)}
+.wert.fix{border:2px solid var(--warn)}
+#p-summe{font-size:24px}
+#p-serien{font-size:17px;color:var(--dim);overflow-y:auto;max-height:22vh}
+#p-serien table{width:100%;border-collapse:collapse}#p-serien td{padding:3px 4px}
+#p-tasten{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keypad button{min-height:58px;font-size:24px}
+.status{font-size:15px;color:var(--dim)}
+/* Übersicht */
+.karten{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:1;min-height:0}
+.karte{background:var(--panel);border-radius:var(--rad);padding:12px;display:flex;gap:12px;cursor:pointer;min-height:0;overflow:hidden;border:3px solid transparent}
+.karte.korr{border-color:var(--warn)}.karte.laeuft{border-color:var(--ok)}.karte.offline{opacity:.55}
+.karte img{height:100%;max-height:34vh;aspect-ratio:1;object-fit:contain;background:#000;border-radius:10px;min-width:0}
+.karte .info{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.karte .nr{font-size:26px;font-weight:800}.karte .nm{font-size:21px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.karte .werte{display:flex;flex-wrap:wrap;gap:4px}.karte .werte span{background:var(--panel2);border-radius:6px;padding:2px 7px;font-weight:700}
+.badge{display:inline-block;border-radius:8px;padding:3px 10px;font-size:15px;font-weight:700;background:var(--panel2);vertical-align:middle}
+.badge.ok{background:var(--ok)}.badge.warn{background:var(--warn);color:#111}.badge.bad{background:var(--bad)}.badge.acc{background:var(--acc)}
+#p-nav{display:flex;gap:6px;flex-wrap:wrap}#p-nav button{min-height:44px;padding:6px 12px;font-size:17px}
+#p-nav button.akt{background:var(--acc)}
+body.anzeige #p-nav,body.anzeige #p-tasten,body.anzeige #p-status{display:none}
+/* Tabellen */
+table.erg{width:100%;border-collapse:collapse;font-size:19px}
+table.erg th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:10px}
+table.erg td{padding:10px;border-bottom:1px solid #2c333d}
+table.erg tr.klick:active{background:#24324a}
+.zahl{text-align:right;font-variant-numeric:tabular-nums}
+/* Modal */
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:50}
+#modal.on{display:flex}
+#modal .box{background:var(--panel);border-radius:18px;padding:26px;min-width:min(560px,90vw);max-width:92vw;max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:16px}
+/* Tastatur */
+#kb{position:fixed;left:0;right:0;bottom:0;background:#0d1014;padding:10px;display:none;flex-direction:column;gap:8px;z-index:100;border-top:2px solid #333}
+#kb.on{display:flex}
+#kb .reihe{display:flex;gap:8px;justify-content:center}
+#kb button{min-height:clamp(48px,6vh,62px);min-width:clamp(44px,6vw,72px);font-size:24px;padding:0 10px}
+#kb button.breit{min-width:30vw}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--acc);padding:14px 24px;border-radius:12px;font-size:20px;z-index:200;display:none}
+.abschn td{padding:6px}
+.abschn input{min-height:48px;font-size:18px;padding:6px 8px}
+.chk{width:34px;height:34px;min-height:34px}
+.r5{grid-template-columns:repeat(5,1fr)}
+.kal{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kal button{min-height:52px;padding:8px 16px;font-size:18px}
+.kal button.sel{background:var(--acc);outline:3px solid #fff3}
+/* Analyse */
+#s-analyse{overflow-y:auto;gap:14px}
+.an-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px}
+.an-box{background:var(--panel);border-radius:var(--rad);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.an-box h2{font-size:21px}
+#an-canvas{width:min(100%,60vh);aspect-ratio:1;background:#0b0d10;border-radius:10px;align-self:center}
+.kz{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kz div{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.kz b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kz span{font-size:15px;color:var(--dim)}
+.kz i{font-style:normal;font-size:16px;font-weight:700}
+.besser{color:#4cd27f}.schlechter{color:#ff7070}
+.vert{display:flex;gap:6px;align-items:flex-end;height:120px}
+.vert div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%;font-size:14px;color:var(--dim)}
+.vert div span{width:100%;background:var(--acc);border-radius:6px 6px 0 0;min-height:2px}
+.hinw{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:18px}
+.trend-c{width:100%;height:220px;background:#0b0d10;border-radius:10px}
+</style>
+</head>
+<body>
+
+<!-- ===================== Start ===================== -->
+<div class="screen on" id="s-start">
+  <div class="kopf"><h1>Übersicht</h1>
+    <div class="rechts" style="display:flex;gap:12px">
+      <button id="vb-knopf" onclick="vollbildUmschalten()" title="Vollbild (blendet die Android-Leiste aus)">⛶ Vollbild</button>
+      <button class="acc" onclick="belegenStart()">👥 Stände belegen</button>
+      <button class="ok" onclick="post('/api/alle/serie_start').then(r=>toast(r.gestartet+' Stände gestartet'))">▶ START alle bereiten</button></div></div>
+  <div class="karten" id="karten"></div>
+  <div class="raster r5">
+    <button onclick="analyseOeffnen({zurueck:'s-start'})">📈 Training-Analyse</button>
+    <button onclick="zeige('s-ergebnisse');ladeErgebnisse()">📊 Ergebnisse</button>
+    <button onclick="zeige('s-schuetzen');ladeSchuetzenVerw()">👤 Schützen</button>
+    <button onclick="zeige('s-disziplinen');ladeDiszVerw()">📋 Disziplinen</button>
+    <button onclick="zeige('s-einst');ladeEinst()">⚙️ Einstellungen</button>
+  </div>
+</div>
+
+<!-- ===================== Bewerb ===================== -->
+<div class="screen" id="s-bewerb">
+  <div class="kopf"><h1 id="bewerb-titel">Bewerb wählen</h1></div>
+  <div class="raster r3" id="bewerbe"></div>
+  <div style="flex:1"></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button></div>
+</div>
+
+<!-- ===================== Belegen ===================== -->
+<div class="screen" id="s-belegen">
+  <div class="kopf"><h1>Stände belegen</h1><span class="dim">Disziplin und Squad wählen, Schützen den Ständen zuordnen</span></div>
+  <div class="raster r3">
+    <label>Bewerb<select id="bl-bewerb" onchange="belegenDisz()"></select></label>
+    <label>Disziplin<select id="bl-disz"></select></label>
+    <label>Squad<select id="bl-squad" onchange="belegenVorschlag()"></select></label>
+  </div>
+  <div class="kal" id="bl-kal"></div>
+  <div class="liste" id="bl-liste"></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button>
+    <div class="rechts"><button class="ok" onclick="belegenLos()">✔ Belegen</button></div></div>
+</div>
+
+<!-- ===================== Modus ===================== -->
+<div class="screen" id="s-modus">
+  <div class="kopf"><h1 id="modus-titel"></h1></div>
+  <div class="raster r2" style="flex:1;align-content:center">
+    <button class="gross acc" onclick="waehleModus('training')">Training<br><span style="font-size:20px;font-weight:400">Scheibe mit Treffern anzeigen</span></button>
+    <button class="gross ok" onclick="waehleModus('match')">Match<br><span style="font-size:20px;font-weight:400">Programm mit Serien und Wertung</span></button>
+  </div>
+  <div class="fuss"><button onclick="zeige('s-bewerb')">◀ Zurück</button></div>
+</div>
+
+<!-- ===================== Training: wer? ===================== -->
+<div class="screen" id="s-trainwer">
+  <div class="kopf"><h1>Training – wer schießt?</h1><span class="dim" id="tw-info"></span>
+    <div class="rechts"><span class="badge acc" id="tw-stand" style="font-size:22px"></span></div></div>
+  <div class="kal" id="tw-kal"></div>
+  <div class="raster r2" style="flex:1;align-content:center">
+    <button class="gross ok" style="min-height:240px" onclick="laufStarten(null, true)"><span id="tw-stamm" style="font-size:44px">Roland</span><br><span style="font-size:20px;font-weight:400">Treffer speichern · Analyse · Vergleich · Trend</span></button>
+    <button class="gross" style="min-height:240px" onclick="laufStarten(null)"><span style="font-size:44px">Gast</span><br><span style="font-size:20px;font-weight:400">nur anzeigen, nichts wird gespeichert</span></button>
+  </div>
+  <div class="fuss"><button onclick="zeige('s-modus')">◀ Zurück</button>
+    <button onclick="analyseOeffnen({bewerb:gewaehlt.bewerb, zurueck:'s-trainwer'})">📈 Analyse ansehen</button>
+    <div class="rechts"><button onclick="schuetzenWahl()">Schütze aus Liste …</button></div></div>
+</div>
+
+<!-- ===================== Analyse ===================== -->
+<div class="screen" id="s-analyse">
+  <div class="kopf"><h1>Trainingsanalyse</h1>
+    <div class="rechts" style="display:flex;gap:10px">
+      <select id="an-name" onchange="$('an-sitzung').value='';ladeAnalyse()" style="width:200px"></select>
+      <select id="an-bewerb" onchange="$('an-sitzung').value='';ladeAnalyse()" style="width:210px"></select>
+      <select id="an-kal" onchange="$('an-sitzung').value='';ladeAnalyse(true)" style="width:150px"></select>
+      <select id="an-sitzung" onchange="ladeAnalyse()" style="width:330px"></select>
+    </div></div>
+  <div id="an-inhalt"></div>
+  <div class="fuss"><button id="an-zurueck">◀ Zurück</button>
+    <div class="rechts"><button onclick="ladeAnalyse()">⟳ Aktualisieren</button></div></div>
+</div>
+
+<!-- ===================== Disziplin ===================== -->
+<div class="screen" id="s-disziplin">
+  <div class="kopf"><h1>Disziplin wählen</h1><span class="dim" id="disz-bewerb"></span></div>
+  <div class="liste" id="disz-liste"></div>
+  <div class="fuss"><button onclick="zeige('s-modus')">◀ Zurück</button>
+    <div class="rechts"><button onclick="diszBearbeiten(null, 's-disziplin')">＋ Neue Disziplin</button></div></div>
+</div>
+
+<!-- ===================== Schütze wählen ===================== -->
+<div class="screen" id="s-schuetze">
+  <div class="kopf"><h1>Schütze</h1><span class="dim" id="sw-info"></span>
+    <div class="rechts"><span class="badge acc" id="sw-stand" style="font-size:22px"></span></div></div>
+  <div style="display:flex;gap:12px"><input id="sw-suche" class="kbinput" placeholder="Suchen …" oninput="zeigeSchuetzenWahl()">
+    <select id="sw-squad" style="width:40%" onchange="zeigeSchuetzenWahl()"></select></div>
+  <div class="kal" id="sw-kal"></div>
+  <div class="liste" id="sw-liste"></div>
+  <div class="fuss"><button onclick="zurueckVonSchuetze()">◀ Zurück</button>
+    <button onclick="schuetzeBearbeiten(null, true)">＋ Neuer Schütze</button>
+    <div class="rechts"><button id="sw-ohne" onclick="laufStarten(null)">Ohne Namen</button>
+      <button class="ok" id="sw-los" onclick="laufStarten(gewaehlt.schuetze)" disabled>Los ▶</button></div></div>
+</div>
+
+<!-- ===================== Lauf ===================== -->
+<div class="screen" id="s-lauf">
+  <div id="bildbox"><img id="ziel" alt=""><div id="bildhinweis"></div></div>
+  <div id="panel">
+    <div id="p-nav"></div>
+    <div id="p-name"></div>
+    <div id="p-info"></div>
+    <div id="p-abschnitt"></div>
+    <div id="p-zeit"></div>
+    <div id="p-schuesse"></div>
+    <div id="p-summe"></div>
+    <div id="p-serien"></div>
+    <div id="p-tasten"></div>
+    <div class="status" id="p-status"></div>
+  </div>
+</div>
+
+<!-- ===================== Ergebnisse ===================== -->
+<div class="screen" id="s-ergebnisse">
+  <div class="kopf"><h1>Ergebnisse</h1>
+    <div class="rechts" style="display:flex;gap:12px">
+      <select id="e-bewerb" onchange="ladeErgebnisse()" style="width:230px"></select>
+      <select id="e-disz" onchange="ladeErgebnisse()" style="width:360px"></select>
+      <select id="e-klasse" onchange="ladeErgebnisse()" style="width:200px"></select>
+      <select id="e-modus" onchange="ladeErgebnisse()" style="width:170px"><option value="match">Match</option><option value="training">Training</option></select>
+    </div></div>
+  <div class="liste" id="e-liste" style="display:block"></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button>
+    <div class="rechts" style="display:flex;gap:12px"><button onclick="window.location='/api/sicherung.zip'">💾 Alle Daten sichern</button><button onclick="csvExport()">⬇ CSV speichern</button></div></div>
+</div>
+
+<!-- ===================== Schützen verwalten ===================== -->
+<div class="screen" id="s-schuetzen">
+  <div class="kopf"><h1>Schützen</h1><span class="dim" id="sv-anz"></span></div>
+  <div class="liste" id="sv-liste"></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button>
+    <div class="rechts">
+      <button onclick="document.getElementById('importdatei').click()">⬆ Compsign-Import (xls/xlsx/csv)</button>
+      <input type="file" id="importdatei" accept=".xls,.xlsx,.csv,.txt" style="display:none" onchange="importieren(this)">
+      <button class="acc" onclick="schuetzeBearbeiten(null)">＋ Neuer Schütze</button></div></div>
+</div>
+
+<!-- ===================== Disziplinen verwalten ===================== -->
+<div class="screen" id="s-disziplinen">
+  <div class="kopf"><h1>Disziplinen</h1></div>
+  <div class="liste" id="dv-liste"></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button>
+    <div class="rechts"><button class="acc" onclick="diszBearbeiten(null,'s-disziplinen')">＋ Neue Disziplin</button></div></div>
+</div>
+
+<!-- ===================== Disziplin bearbeiten ===================== -->
+<div class="screen" id="s-disz-edit">
+  <div class="kopf"><h1>Disziplin bearbeiten</h1></div>
+  <div class="raster" style="grid-template-columns:2fr 1fr">
+    <label>Name<input id="de-name" class="kbinput"></label>
+    <label>Bewerb<select id="de-bewerb"></select></label>
+  </div>
+  <div class="liste" style="display:block">
+    <table class="abschn" style="width:100%"><thead><tr class="dim"><td>Abschnitt</td><td style="width:110px">Schuss</td><td style="width:130px">Zeit-Anzeige (s)</td><td style="width:80px">Probe</td><td style="width:220px">Scheibe</td><td>Info (Entfernung …)</td><td></td></tr></thead>
+    <tbody id="de-abschnitte"></tbody></table>
+    <button class="klein" style="margin-top:10px" onclick="abschnittNeu()">＋ Abschnitt</button>
+  </div>
+  <div class="fuss"><button onclick="zeige(diszZurueck)">Abbrechen</button>
+    <button class="bad" id="de-loeschen" onclick="diszLoeschen()">Löschen</button>
+    <div class="rechts"><button class="ok" onclick="diszSpeichern()">Speichern</button></div></div>
+</div>
+
+<!-- ===================== Einstellungen ===================== -->
+<div class="screen" id="s-einst">
+  <div class="kopf"><h1>Einstellungen</h1></div>
+  <div class="raster r3">
+    <label>Kaliber (mm)<input id="ei-kaliber" class="kbinput" data-num="1"></label>
+    <label>Empfindlichkeit (kleiner = empfindlicher)<input id="ei-schwelle" type="range" min="8" max="80" oninput="document.getElementById('ei-schw-w').textContent=this.value"><span id="ei-schw-w"></span></label>
+    <label>Stammschütze (Training mit Analyse)<input id="ei-stamm" class="kbinput"></label>
+    <label>Schießhand (für Hinweise zur Treffpunktlage)<select id="ei-hand"><option value="rechts">rechts</option><option value="links">links</option></select></label>
+    <label>Bildschirmtastatur (nur dieses Gerät)<select id="ei-tast"><option value="1">ein</option><option value="0">aus – Tablet-Tastatur verwenden</option></select></label>
+  </div>
+  <div class="raster" style="grid-template-columns:auto 1fr 1fr 1fr 1fr;align-items:end">
+    <label>Stand<select id="ei-standwahl" style="width:140px"></select></label>
+    <button onclick="S=$('ei-standwahl').value;liveStart('s-einst')">📷 Kamerabild (Ausrichten)</button>
+    <button onclick="S=$('ei-standwahl').value;zeige('s-fokus');fokusStart()">🔍 Fokus-Hilfe</button>
+    <button onclick="S=$('ei-standwahl').value;zonenStart('ppc')">✏️ Zonen einlernen PPC</button>
+    <button onclick="S=$('ei-standwahl').value;zonenStart('pp1')">✏️ Zonen einlernen PP1</button>
+  </div>
+  <h2>Programm</h2>
+  <div class="raster" style="grid-template-columns:1fr auto auto auto;align-items:end">
+    <div><div class="dim">Installierte Version</div><div id="up-version" style="font-size:22px">–</div><div class="dim" id="up-hinweis"></div></div>
+    <button onclick="updateOnline()">🌐 Neueste Version laden</button>
+    <button onclick="updateWaehlen()">⬆ Aus Datei aktualisieren</button>
+    <button onclick="updateZurueck()">↩ Vorherige Version</button>
+  </div>
+  <input type="file" id="up-datei" accept=".zip,application/zip" style="display:none" onchange="updateHochladen(this.files[0])">
+  <div class="raster" style="grid-template-columns:1fr 1fr auto;align-items:end">
+    <label>Update-PIN neu (leer = keine PIN)<input id="up-pin-neu" class="kbinput" type="password" inputmode="numeric"></label>
+    <label id="up-pin-alt-l">Bisherige Update-PIN<input id="up-pin-alt" class="kbinput" type="password" inputmode="numeric"></label>
+    <button onclick="updatePinSpeichern()">PIN speichern</button>
+  </div>
+  <div id="app-zeile" style="display:none"><button onclick="TreffApp.adresse()">📱 Adresse des Pi in der App ändern</button></div>
+  <h2>Stände im Netzwerk</h2>
+  <div class="liste" id="ei-staende"></div>
+  <div><button class="klein" onclick="staendeLesen();staendeListe.push({nr:String(staendeListe.length+1),adresse:'http://stand'+(staendeListe.length+1)+'.local:8081'});staendeZeigen()">＋ Stand</button></div>
+  <div class="fuss"><button onclick="zurUebersicht()">◀ Übersicht</button>
+    <div class="rechts"><button class="ok" onclick="einstSpeichern()">Speichern</button></div></div>
+</div>
+
+<!-- ===================== Live-Kamerabild ===================== -->
+<div class="screen" id="s-live">
+  <div class="kopf"><h1>Kamerabild</h1><span class="dim" id="live-info"></span>
+    <div class="rechts"><span class="badge" id="live-status"></span></div></div>
+  <div style="flex:1;min-height:0;display:flex;justify-content:center">
+    <img id="livebild" style="max-height:100%;max-width:100%;border-radius:12px;background:#000;object-fit:contain"></div>
+  <div class="dim">Gelbes Kreuz = Bildmitte: Scheibe dorthin drehen. Grüner Rahmen = Scheibe erkannt.</div>
+  <div class="fuss"><button onclick="liveStop()">◀ Zurück</button>
+    <div class="rechts"><button onclick="liveStop(true)">🔍 Fokus-Hilfe</button></div></div>
+</div>
+
+<!-- ===================== Fokus ===================== -->
+<div class="screen" id="s-fokus">
+  <div class="kopf"><h1>Fokus-Hilfe</h1><span class="dim">Am Objektivring drehen, bis der Wert am höchsten ist – dann Ring fixieren.</span></div>
+  <div style="flex:1;display:flex;gap:20px;min-height:0">
+    <img id="fokusbild" style="max-height:100%;max-width:70%;border-radius:12px;background:#000">
+    <div style="display:flex;flex-direction:column;gap:12px;flex:1">
+      <div class="dim">Schärfe</div><div id="fokus-wert" style="font-size:72px;font-weight:800">–</div>
+      <div class="dim">Maximum</div><div id="fokus-max" style="font-size:40px">–</div>
+      <div style="height:30px;background:var(--panel2);border-radius:8px;overflow:hidden"><div id="fokus-balken" style="height:100%;width:0;background:var(--ok)"></div></div>
+      <button onclick="fokusMax=0">Maximum zurücksetzen</button>
+    </div>
+  </div>
+  <div class="fuss"><button onclick="fokusStop();zeige('s-einst')">◀ Fertig</button></div>
+</div>
+
+<!-- ===================== Zonen ===================== -->
+<div class="screen" id="s-zonen">
+  <div class="kopf"><h1 id="zo-titel">Zonen einlernen</h1><span class="dim">Wert wählen, dann in die Zone tippen – von außen nach innen.</span></div>
+  <div style="flex:1;display:flex;gap:20px;min-height:0">
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;background:#000;border-radius:12px;min-height:0"><img id="zonenbild" style="max-width:100%;max-height:100%" onclick="zonenKlick(event)"></div>
+    <div style="width:360px;display:flex;flex-direction:column;gap:12px">
+      <div class="dim">Wert</div><div class="keypad" id="zo-werte"></div>
+      <div id="zo-status" class="status"></div>
+      <button onclick="post('/api/s/'+S+'/zonen/reset').then(zonenBild)">Von vorn</button>
+      <button class="ok" onclick="post('/api/s/'+S+'/zonen/speichern').then(r=>{toast(r.ok?'Zonen gespeichert':r.fehler)})">Speichern</button>
+      <button onclick="post('/api/zonen/verteilen',{von:S,scheibe:zonenKey}).then(r=>toast(r.ok?('An '+r.verteilt+' Stände verteilt'+(r.fehler_staende.length?' – nicht erreicht: '+r.fehler_staende.join(', '):'')):r.fehler))">📤 An alle Stände verteilen</button>
+    </div>
+  </div>
+  <div class="fuss"><button onclick="zonenStop();zeige('s-einst')">◀ Fertig</button></div>
+</div>
+
+<div id="modal"><div class="box" id="modal-box"></div></div>
+<div class="toast" id="toast"></div>
+<div id="kb"></div>
+
+<script>
+// ============================================================ Grundlagen
+let G = {bewerbe:{}, einstellungen:{}, scheiben:{}};
+let gewaehlt = {bewerb:null, modus:null, disziplin:null, schuetze:null};
+let S = '1';  // gewählter Stand
+const URLP = new URLSearchParams(location.search), ANZEIGE = URLP.get('anzeige');
+let schuetzenCache = [], diszCache = [];
+let Z = null, letzteVersion = -1, bildTakt = 0, markiert = null, setzModus = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function get(u){ return (await fetch(u)).json(); }
+async function post(u, d){ return (await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d||{})})).json(); }
+function toast(t){ const e=$('toast'); e.textContent=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',2500); }
+function zeige(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id)); kbZu(); }
+function modal(html){ $('modal-box').innerHTML=html; $('modal').classList.add('on'); bindeTastatur($('modal-box')); }
+function modalZu(){ $('modal').classList.remove('on'); kbZu(); }
+function frage(text, jaText, ja){ modal(`<h2>${esc(text)}</h2><div class="fuss"><button onclick="modalZu()">Nein</button><div class="rechts"><button class="bad" id="m-ja">${esc(jaText)}</button></div></div>`); $('m-ja').onclick=()=>{modalZu();ja();}; }
+const name = s => [s.vorname, s.nachname].filter(Boolean).join(' ');
+// "24.10.2026 09:00–10:20" -> "2026-10-24 09:00" zum Sortieren
+function squadKey(q){ const m=String(q||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})\s*(.*)/); return m ? m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+' '+m[4] : 'zzz'+String(q||''); }
+// Bildschirmtastatur pro Gerät (Tablet hat eigene Tastatur)
+function tastaturAn(){ try { const v=localStorage.getItem('tastatur'); if (v!==null) return v==='1'; } catch(e){} return G.einstellungen.tastatur!==false; }
+
+// Sichtbare Höhe messen: 100vh ist auf Tablets höher als der sichtbare Bereich (Browser- und Android-Leiste)
+function hoeheSetzen(){ document.documentElement.style.setProperty('--vh', (window.innerHeight/100) + 'px'); }
+hoeheSetzen(); window.addEventListener('resize', hoeheSetzen); window.addEventListener('orientationchange', ()=>setTimeout(hoeheSetzen, 300));
+// Vollbild: blendet Browser- und Android-Leiste (Dreieck/Kreis/Viereck) aus; wird pro Tablet gemerkt
+function imVollbild(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function vollbildAn(){ const e=document.documentElement, f=e.requestFullscreen||e.webkitRequestFullscreen;
+  if (f && !imVollbild()) try { const p=f.call(e, {navigationUI:'hide'}); if (p && p.catch) p.catch(()=>{}); } catch(x){} }
+function vollbildUmschalten(){
+  if (imVollbild()){ try{ localStorage.setItem('vollbild','0'); }catch(x){} (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+  else { try{ localStorage.setItem('vollbild','1'); }catch(x){} vollbildAn(); }
+}
+// Nach Verlassen des Vollbilds (z. B. Wischgeste) beim nächsten Antippen wieder einschalten
+document.addEventListener('pointerdown', ()=>{ if (IN_APP) return; let w='0'; try{ w=localStorage.getItem('vollbild'); }catch(x){} if (w==='1') vollbildAn(); }, true);
+document.addEventListener('fullscreenchange', ()=>setTimeout(hoeheSetzen, 300));
+// In der Tablet-App (Android): Vollbild macht die App selbst, Adresse lässt sich ändern
+const IN_APP = typeof window.TreffApp !== 'undefined';
+if (IN_APP){ const v=$('vb-knopf'); if (v) v.style.display='none'; const z=$('app-zeile'); if (z) z.style.display=''; }
+async function init(){
+  G = await get('/api/grunddaten');
+  $('bewerbe').innerHTML = Object.entries(G.bewerbe).map(([k,b]) =>
+    `<button class="gross acc" style="min-height:220px;font-size:40px" onclick="waehleBewerb('${k}')">${esc(b.name)}</button>`).join('');
+  bindeTastatur(document);
+  if (ANZEIGE){ S = ANZEIGE; document.body.classList.add('anzeige'); zeige('s-lauf'); laufTakt(); return; }
+  uebersichtTakt();
+}
+
+// ============================================================ Übersicht
+let uebTimer=null, uebVersion={};
+function phaseBadge(z){
+  if (!z.online) return '<span class="badge bad">nicht erreichbar</span>';
+  if (/Kamera/.test(z.status||'')) return '<span class="badge bad">Kamera-Fehler</span><div class="dim" style="font-size:14px">' + esc(z.status) + '</div>';
+  if (!z.aktiv) return '<span class="badge">frei</span>';
+  const m = {training:['acc','Training'], bereit:['','bereit – START'], vorbereitung:['','Scheibe wird erkannt'], laeuft:['ok','Serie läuft'], korrektur:['warn','Korrektur'], fertig:['acc','fertig']}[z.phase] || ['',z.phase];
+  return `<span class="badge ${m[0]}">${m[1]}</span>`;
+}
+function uebersichtTakt(){
+  clearTimeout(uebTimer);
+  if (!$('s-start').classList.contains('on')) return;
+  get('/api/uebersicht').then(liste => {
+    verbindung(true);
+    const k = $('karten');
+    if (k.dataset.n !== String(liste.length)) { k.dataset.n = liste.length; k.innerHTML = liste.map(z=>`<div class="karte" id="k-${z.stand_nr}" onclick="karteTippen('${z.stand_nr}')"><img id="ki-${z.stand_nr}"><div class="info"></div></div>`).join(''); uebVersion={}; }
+    k.style.gridTemplateColumns = 'repeat(' + (liste.length<=4 ? 2 : 3) + ',1fr)';
+    liste.forEach(z => {
+      const c = $('k-'+z.stand_nr); if (!c) return;
+      c.className = 'karte' + (z.phase==='korrektur'?' korr':'') + (z.phase==='laeuft'?' laeuft':'') + (!z.online?' offline':'');
+      c.querySelector('.info').innerHTML = `<div class="nr">Stand ${esc(z.stand_nr)} ${phaseBadge(z)}</div>
+        <div class="nm">${z.aktiv ? esc(z.schuetze||'(ohne Namen)') : '<span class="dim">tippen zum Belegen</span>'}</div>
+        <div class="dim">${z.aktiv ? (z.modus==='match' ? esc(z.abschnitt_text)+(z.abschnitte&&z.phase!=='fertig'?` (${z.abschnitt+1}/${z.abschnitte})`:'') : 'Training · '+esc(z.scheibe)) : ''}</div>
+        <div class="werte">${z.treffer.map(t=>`<span>${esc(t.wert)}</span>`).join('')}</div>
+        <div>${z.aktiv ? (z.phase==='fertig' ? `Ergebnis <b>${z.gesamt}</b>` : `Serie <b>${z.summe_serie}</b>` + (z.modus==='match' ? ` · Gesamt <b>${z.gesamt}</b>` : '')) : ''}</div>`;
+      const v = z.version + '|' + z.online + (z.online && !z.bereit ? '|' + Math.floor(Date.now()/2000) : '');
+      if (uebVersion[z.stand_nr] !== v){ uebVersion[z.stand_nr] = v; $('ki-'+z.stand_nr).src = `/api/s/${z.stand_nr}/bild.jpg?b=420&q=70&t=${Date.now()}`; }
+    });
+  }).catch(()=>verbindung(false)).finally(()=> uebTimer=setTimeout(uebersichtTakt, 1000));
+}
+async function karteTippen(nr){
+  S = nr; const z = await get(`/api/s/${S}/zustand`);
+  if (z.aktiv){ letzteVersion=-1; markiert=null; setzModus=false; tastenSig=''; zeige('s-lauf'); laufTakt(); }
+  else { $('bewerb-titel').textContent = 'Stand ' + S + ' – Bewerb wählen'; zeige('s-bewerb'); }
+}
+function zurUebersicht(){ zeige('s-start'); uebersichtTakt(); }
+
+// ============================================================ Belegen (mehrere Stände)
+async function belegenStart(){
+  schuetzenCache = await get('/api/schuetzen'); diszCache = await get('/api/disziplinen');
+  $('bl-bewerb').innerHTML = Object.entries(G.bewerbe).map(([k,b])=>`<option value="${k}">${esc(b.name)}</option>`).join('');
+  const squads = [...new Set(schuetzenCache.map(s=>s.squad).filter(Boolean))].sort((a,b)=>squadKey(a).localeCompare(squadKey(b)));
+  $('bl-squad').innerHTML = '<option value="">– ohne Squad –</option>' + squads.map(q=>`<option>${esc(q)}</option>`).join('');
+  kaliberZeigen('bl-kal'); belegenDisz(); zeige('s-belegen');
+}
+function belegenDisz(){
+  const b=$('bl-bewerb').value;
+  $('bl-disz').innerHTML = diszCache.filter(d=>d.bewerb===b).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+  belegenVorschlag();
+}
+function belegenVorschlag(){
+  const sq = $('bl-squad').value;
+  const vorschlag = schuetzenCache.filter(s=>sq && s.squad===sq).sort((a,b)=>(a.nachname||'').localeCompare(b.nachname||'','de'));
+  const alle = [...schuetzenCache].sort((a,b)=>(a.nachname||'').localeCompare(b.nachname||'','de'));
+  const opt = id => '<option value="">– frei –</option>' + alle.map(s=>`<option value="${s.id}" ${s.id===id?'selected':''}>${esc((s.nachname||'')+' '+(s.vorname||''))}${s.squad?' · '+esc(s.squad):''}</option>`).join('');
+  $('bl-liste').innerHTML = G.staende.map((nr,i)=>`<div class="zeile"><b style="width:110px">Stand ${esc(nr)}</b>
+     <select class="bl-sch" data-nr="${esc(nr)}">${opt(vorschlag[i] ? vorschlag[i].id : null)}</select>
+     <select class="bl-k" data-nr="${esc(nr)}" style="width:240px">${(G.kaliber_liste||[]).map(([n,mm])=>`<option value="${mm}" ${Math.abs(mm-kaliberWahl())<0.05?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('');
+}
+async function belegenLos(){
+  const zuordnung = {}, kaliber_je = {}; document.querySelectorAll('.bl-sch').forEach(s=>{ if (s.value) zuordnung[s.dataset.nr] = +s.value; });
+  document.querySelectorAll('.bl-k').forEach(s=>kaliber_je[s.dataset.nr] = +s.value);
+  if (!Object.keys(zuordnung).length) return toast('Keine Schützen zugeordnet');
+  if (!$('bl-disz').value) return toast('Bitte Disziplin wählen');
+  const r = await post('/api/belegen', {modus:'match', bewerb:$('bl-bewerb').value, disziplin_id:$('bl-disz').value, zuordnung, kaliber: kaliberWahl(), kaliber_je});
+  if (!r.ok) return toast(r.fehler);
+  toast(r.belegt + ' Stände belegt'); zurUebersicht();
+}
+
+// ============================================================ Auswahl
+function waehleBewerb(k){ gewaehlt.bewerb=k; $('modus-titel').textContent='Stand '+S+' – '+G.bewerbe[k].name; zeige('s-modus'); }
+async function waehleModus(m){
+  gewaehlt.modus=m;
+  if (m==='match'){ await ladeDiszWahl(); zeige('s-disziplin'); }
+  else { gewaehlt.disziplin=null; trainWer(); }
+}
+async function ladeDiszWahl(){
+  diszCache = await get('/api/disziplinen');
+  $('disz-bewerb').textContent = G.bewerbe[gewaehlt.bewerb].name;
+  const l = diszCache.filter(d=>d.bewerb===gewaehlt.bewerb);
+  $('disz-liste').innerHTML = l.length ? l.map(d =>
+    `<div class="zeile" onclick="waehleDisz('${d.id}')"><div><b>${esc(d.name)}</b><div class="dim" style="font-size:16px">${d.abschnitte.length} Abschnitte · ${d.abschnitte.filter(a=>!a.probe).reduce((s,a)=>s+a.schuss,0)} Wertungsschuss</div></div>
+     <div class="rechts"><button class="klein" onclick="event.stopPropagation();diszBearbeiten('${d.id}','s-disziplin')">✏️ Bearbeiten</button></div></div>`).join('')
+    : '<div class="dim">Noch keine Disziplin – bitte anlegen.</div>';
+}
+async function waehleDisz(id){ gewaehlt.disziplin = diszCache.find(d=>d.id===id); await schuetzenWahl(); }
+async function schuetzenWahl(){
+  schuetzenCache = await get('/api/schuetzen');
+  gewaehlt.schuetze = null; $('sw-los').disabled = true; $('sw-suche').value='';
+  const squads = [...new Set(schuetzenCache.map(s=>s.squad).filter(Boolean))].sort((a,b)=>squadKey(a).localeCompare(squadKey(b)));
+  $('sw-squad').innerHTML = '<option value="">Alle Squads</option>' + squads.map(q=>`<option>${esc(q)}</option>`).join('');
+  $('sw-squad').style.display = squads.length ? '' : 'none';
+  $('sw-stand').textContent = 'Stand ' + S; kaliberZeigen('sw-kal');
+  $('sw-ohne').style.display = gewaehlt.modus==='training' ? '' : 'none';
+  $('sw-info').textContent = G.bewerbe[gewaehlt.bewerb].name + ' · ' + (gewaehlt.modus==='match' ? gewaehlt.disziplin.name : 'Training');
+  zeigeSchuetzenWahl(); zeige('s-schuetze');
+}
+function zeigeSchuetzenWahl(){
+  const q = $('sw-suche').value.toLowerCase(), sq = $('sw-squad').value;
+  const l = schuetzenCache.filter(s => (!sq || s.squad===sq) && (!q || (name(s)+' '+(s.verein||'')+' '+(s.startnr||'')+' '+(s.klasse||'')).toLowerCase().includes(q)))
+     .sort((a,b)=> squadKey(a.squad).localeCompare(squadKey(b.squad)) || (a.nachname||'').localeCompare(b.nachname||'','de'));
+  $('sw-liste').innerHTML = l.map(s =>
+    `<div class="zeile ${gewaehlt.schuetze===s.id?'sel':''}" onclick="waehleSchuetze(${s.id})"><b>${esc(name(s))}</b>
+     <span class="dim">${esc(s.verein||'')} ${s.klasse?'· '+esc(s.klasse):''}</span>
+     <div class="rechts"><span class="dim">${s.squad?'🕘 '+esc(s.squad)+' · ':''}${s.startnr?'Nr. '+esc(s.startnr):''} ${s.stand?'· Stand '+esc(s.stand):''}</span></div></div>`).join('')
+    || '<div class="dim">Keine Schützen – über „Neuer Schütze“ anlegen oder unter Schützen aus Compsign importieren.</div>';
+}
+function waehleSchuetze(id){
+  gewaehlt.schuetze=id; $('sw-los').disabled=false;
+  zeigeSchuetzenWahl();
+}
+// Kaliber: wird pro Gerät gemerkt, Vorgabe aus den Einstellungen
+function kaliberWahl(){ let k=null; try { k=parseFloat(localStorage.getItem('kaliber')); } catch(e){} return k || G.einstellungen.kaliber || 9; }
+function kaliberZeigen(id){
+  const k = kaliberWahl(), liste = G.kaliber_liste || [];
+  $(id).innerHTML = '<span class="dim">Kaliber:</span>' + liste.map(([n,mm])=>
+    `<button class="${Math.abs(mm-k)<0.05?'sel':''}" onclick="kaliberSetzen(${mm},'${id}')">${esc(n)} <span class="dim" style="font-weight:400">${String(mm).replace('.',',')}</span></button>`).join('');
+}
+function kaliberSetzen(mm, id){ try { localStorage.setItem('kaliber', mm); } catch(e){} kaliberZeigen(id);
+  if (id==='bl-kal') document.querySelectorAll('.bl-k').forEach(s=>s.value=String(mm)); }
+function trainWer(){
+  kaliberZeigen('tw-kal');
+  $('tw-stamm').textContent = G.einstellungen.stammschuetze || 'Roland';
+  $('tw-info').textContent = G.bewerbe[gewaehlt.bewerb].name; $('tw-stand').textContent = 'Stand ' + S;
+  zeige('s-trainwer');
+}
+function zurueckVonSchuetze(){ zeige(gewaehlt.modus==='match' ? 's-disziplin' : 's-trainwer'); }
+async function laufStarten(sid, stamm){
+  const r = await post(`/api/s/${S}/lauf/start`, {modus:gewaehlt.modus, bewerb:gewaehlt.bewerb,
+     disziplin_id: gewaehlt.disziplin && gewaehlt.disziplin.id, schuetze_id: sid, stamm: !!stamm, kaliber: kaliberWahl()});
+  if (!r.ok) return toast(r.fehler);
+  letzteVersion=-1; markiert=null; setzModus=false; tastenSig=''; zeige('s-lauf'); laufTakt();
+}
+
+// ============================================================ Lauf
+let laufTimer = null;
+function laufTakt(){
+  clearTimeout(laufTimer);
+  if (!$('s-lauf').classList.contains('on')) return;
+  get(`/api/s/${S}/zustand`).then(z => { Z=z; verbindung(true); zeichneLauf(z); }).catch(()=>verbindung(false)).finally(()=> laufTimer=setTimeout(laufTakt, 400));
+}
+function ladeBild(z, erzwingen){
+  bildTakt++;
+  if (erzwingen || z.version!==letzteVersion || !z.bereit && bildTakt%2===0){
+    letzteVersion = z.version;
+    $('ziel').src = `/api/s/${S}/bild.jpg?b=1100&markiert=` + (markiert ?? '') + '&t=' + Date.now();
+  }
+}
+function verbindung(ok){ let e=$('offline'); if(!e){ e=document.createElement('div'); e.id='offline'; e.className='toast'; e.style.background='var(--bad)'; e.textContent='⚠️ Keine Verbindung zum Pi – WLAN prüfen'; document.body.appendChild(e);} e.style.display = ok?'none':'block'; }
+function zeichneNav(){
+  if (ANZEIGE) return;
+  const sig = S + '|' + G.staende.join(',');
+  if ($('p-nav').dataset.sig === sig) return; $('p-nav').dataset.sig = sig;
+  $('p-nav').innerHTML = `<button onclick="zurUebersicht()">◀ Übersicht</button>` +
+    G.staende.map(nr=>`<button class="${nr===S?'akt':''}" onclick="standWechsel('${nr}')">${esc(nr)}</button>`).join('');
+}
+async function standWechsel(nr){ S=nr; markiert=null; setzModus=false; tastenSig=''; letzteVersion=-1; const z=await get(`/api/s/${S}/zustand`); if(!z.aktiv) return karteTippen(nr); laufTakt(); }
+function zeichneLauf(z){
+  zeichneNav();
+  if (!z.aktiv && !ANZEIGE){ zurUebersicht(); return; }
+  ladeBild(z);
+  if (!z.aktiv){ $('p-name').textContent='Stand '+z.stand_nr; $('p-info').textContent='frei'; ['p-abschnitt','p-zeit','p-schuesse','p-summe','p-serien'].forEach(i=>$(i).innerHTML=''); return; }
+  $('p-name').textContent = z.schuetze || (z.modus==='training' ? 'Gast' : '(ohne Namen)');
+  $('p-info').innerHTML = '<b>Stand ' + esc(z.stand_nr) + '</b>' + (z.verein ? ' · ' + esc(z.verein) : '') + (z.klasse ? ' · ' + esc(z.klasse) : '') + '<br>' + esc(z.bewerb_name) + (z.modus==='match' ? ' · ' + esc(z.disziplin) : ' · Training') + (z.kaliber ? ' · Kal. ' + String(z.kaliber).replace('.',',') + ' mm' : '');
+  const korr = z.phase==='korrektur' || (z.modus==='training' && setzModus);
+  // Abschnitt + Zeit
+  if (z.modus==='match' && z.phase!=='fertig'){
+    $('p-abschnitt').innerHTML = esc(z.abschnitt_name) + ` <span class="dim" style="font-size:18px">(${z.abschnitt+1}/${z.abschnitte})${z.probe?' · PROBE':''}</span>` + (z.abschnitt_info?`<div class="dim" style="font-size:17px">${esc(z.abschnitt_info)}</div>`:'');
+  } else $('p-abschnitt').textContent = z.modus==='training' ? z.scheibe : 'Ergebnis';
+  if (z.modus==='match' && z.phase!=='fertig') $('p-abschnitt').innerHTML = esc(z.abschnitt_name) + ` <span class="dim" style="font-size:18px">(${z.abschnitt+1}/${z.abschnitte})${z.probe?' · PROBE':''}</span>` + (z.abschnitt_info?`<div class="dim" style="font-size:17px">${esc(z.abschnitt_info)}</div>`:'');
+  const ze = $('p-zeit');
+  if (z.phase==='fertig') ze.textContent = z.gesamt;
+  else if (z.modus==='match' && z.zeit_s) ze.textContent = z.zeit_s + ' Sekunden';
+  else ze.textContent = '';
+  // Schüsse
+  let sch = z.treffer.map((t,i)=>`<div class="wert ${i===z.treffer.length-1&&!korr?'neu':''} ${markiert===i?'sel':''} ${t.knapp?'knapp':''} ${t.fix?'fix':''}" onclick="waehleTreffer(${i})"><small>${i+1}</small>${esc(t.wert)}${t.nach_zeit?'<small style="left:auto;right:4px;top:auto;bottom:2px;color:var(--bad)">Zeit</small>':''}</div>`);
+  if (z.modus==='match' && z.soll && z.phase!=='fertig') for (let i=z.treffer.length;i<z.soll;i++) sch.push('<div class="wert dim">·</div>');
+  $('p-schuesse').innerHTML = z.phase==='fertig' ? '' : sch.join('');
+  $('p-summe').innerHTML = z.phase==='fertig' ? `<b>Gesamt ${z.gesamt}</b> <span class="dim">(${z.x_gesamt}× X)</span>` :
+     `Serie: <b>${z.summe_serie}</b>` + (z.modus==='match' ? ` &nbsp;·&nbsp; Gesamt: <b>${z.gesamt}</b>` : ` &nbsp;·&nbsp; ${z.treffer.length} Treffer`) +
+     (z.treffer.some(t=>t.knapp) ? '<div class="dim" style="font-size:15px">! = knapp an der Ringlinie – bitte prüfen</div>':'');
+  $('p-serien').innerHTML = z.serien.length ? '<table>' + z.serien.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.werte.join(' ')}</td><td class="zahl"><b>${s.summe}</b>${s.probe?' <span class="dim">P</span>':''}</td></tr>`).join('') + '</table>' : '';
+  // Hinweis im Bild
+  const h = $('bildhinweis');
+  let hin = '';
+  if (!z.bereit && z.phase!=='bereit' && z.phase!=='fertig') hin = '⏳ ' + z.status;
+  else if (z.phase==='bereit') hin = 'Scheibe wechseln / abkleben – dann START';
+  if (!z.online) hin = '⚠️ Stand ' + z.stand_nr + ' nicht erreichbar';
+  else if (korr) hin = markiert!=null ? 'Treffer ' + (markiert+1) + ' gewählt – Wert rechts ändern oder löschen' : (setzModus||z.phase==='korrektur' ? 'Tippen: Treffer wählen · ins Leere tippen: Treffer setzen' : '');
+  if (z.zonen_fehlen) hin = '⚠️ Zonen für diese Scheibe noch nicht eingelernt (Einstellungen)';
+  h.textContent = hin; h.style.display = hin ? 'block' : 'none';
+  $('p-status').innerHTML = 'Erkennung: ' + esc(z.status) + (z.kaliber_hinweis ? '<br><b style="color:var(--warn)">⚠️ ' + esc(z.kaliber_hinweis) + '</b>' : '');
+  // Tasten
+  zeichneTasten(z, korr);
+}
+let tastenSig = '';
+function zeichneTasten(z, korr){
+  const sig = [S,z.modus,z.phase,korr,markiert,z.treffer.length].join('|');
+  if (sig===tastenSig) return; tastenSig = sig;
+  let t = '';
+  if (korr && markiert!=null){
+    const werte = z.bewerb==='praezision' ? ['X',10,9,8,7,6,5,4,3,2,1,0] : ['X',10,9,8,7,6,5,4,3,2,1,0];
+    t += `<div class="keypad">${werte.map(w=>`<button onclick="setzeWert('${w}')">${w}</button>`).join('')}</div>
+      <div class="raster r2"><button class="bad" onclick="loescheTreffer()">🗑 Löschen</button><button onclick="markiert=null;tastenSig='';zeichneLauf(Z);ladeBild(Z,true)">Fertig</button></div>`;
+  }
+  if (z.modus==='training'){
+    if (!markiert && markiert!==0) t += `<div class="raster r2">
+      <button class="acc" onclick="neueScheibeTraining()">Neue Scheibe</button>
+      <button class="${setzModus?'warn':''}" onclick="setzModus=!setzModus;markiert=null;tastenSig='';zeichneLauf(Z)">${setzModus?'Korrektur aus':'Korrigieren'}</button></div>
+      ${z.schuetze ? `<div class="raster r2"><button onclick="analyseOeffnen({name:Z.schuetze, bewerb:Z.bewerb, stand:S, zurueck:'s-lauf'})">📈 Analyse</button><button onclick="trainingEnde()">Beenden</button></div>`
+                   : `<button onclick="trainingEnde()">Beenden</button>`}`;
+  } else if (z.phase==='bereit'){
+    t += `<button class="gross ok" onclick="post('/api/s/${S}/lauf/serie_start')">START ${z.probe?'Probe':esc(z.abschnitt_name)}</button>
+          <button class="bad klein" onclick="frage('Match auf Stand ${S} wirklich abbrechen?','Abbrechen',()=>post('/api/s/${S}/lauf/abbrechen'))">Match abbrechen</button>`;
+  } else if (z.phase==='vorbereitung' || z.phase==='laeuft'){
+    t += `<button class="warn" onclick="post('/api/s/${S}/lauf/serie_ende')">Serie beenden → Korrektur</button>`;
+  } else if (z.phase==='korrektur' && markiert==null){
+    t += `<div class="dim">Treffer prüfen: tippen zum Ändern/Löschen, ins Leere tippen für fehlenden Treffer (z. B. Loch in Loch).</div>
+          <button class="gross ok" onclick="markiert=null;post('/api/s/${S}/lauf/bestaetigen')">✔ Serie bestätigen</button>`;
+  } else if (z.phase==='fertig'){
+    t += `<button class="gross ok" onclick="naechsterSchuetze()">Nächster Schütze</button>
+          <div class="raster r2"><button onclick="zeige('s-ergebnisse');ladeErgebnisse()">Ergebnisse</button>
+          <button onclick="post('/api/s/${S}/lauf/abbrechen').then(zurUebersicht)">Stand freigeben</button></div>`;
+  }
+  $('p-tasten').innerHTML = t;
+}
+function waehleTreffer(i){
+  const korr = Z && (Z.phase==='korrektur' || (Z.modus==='training' && setzModus));
+  if (!korr) return;
+  markiert = (markiert===i) ? null : i; tastenSig=''; zeichneLauf(Z); ladeBild(Z,true);
+}
+$('ziel').addEventListener('click', ev => {
+  if (!Z || !Z.bereit) return;
+  const korr = Z.phase==='korrektur' || (Z.modus==='training' && setzModus);
+  if (!korr) return;
+  const r = $('ziel').getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width * Z.kanon[0], y = (ev.clientY - r.top) / r.height * Z.kanon[1];
+  // nahe an bestehendem Treffer? -> wählen (12 mm)
+  let best=-1, bd=1e9; Z.treffer.forEach((t,i)=>{ const d=Math.hypot(t.x-x,t.y-y); if(d<bd){bd=d;best=i;} });
+  if (best>=0 && bd < 12*2){ waehleTreffer(best); return; }
+  if (markiert!=null){ post(`/api/s/${S}/treffer/verschieben`,{i:markiert,x,y}).then(()=>ladeBild(Z,true)); return; }
+  post(`/api/s/${S}/treffer/neu`,{x,y}).then(()=>{ toast('Treffer gesetzt'); ladeBild(Z,true); });
+});
+function setzeWert(w){ post(`/api/s/${S}/treffer/wert`,{i:markiert,wert:w}).then(()=>{ markiert=null; tastenSig=''; ladeBild(Z,true); }); }
+function loescheTreffer(){ post(`/api/s/${S}/treffer/loeschen`,{i:markiert}).then(()=>{ markiert=null; tastenSig=''; ladeBild(Z,true); }); }
+function neueScheibeTraining(){
+  const speichern = !!Z.schuetze && Z.treffer.length>0;
+  post(`/api/s/${S}/lauf/neue_scheibe`,{speichern}).then(()=>{ markiert=null; toast(speichern?'Scheibe gespeichert – neue Scheibe wird gesucht':'Neue Scheibe wird gesucht'); });
+}
+function trainingEnde(){
+  post(`/api/s/${S}/lauf/training_ende`,{speichern: !!Z.schuetze && Z.treffer.length>0}).then(r=>{
+    if (r.name) analyseOeffnen({name:r.name, bewerb:r.bewerb, sitzung:r.sitzung, zurueck:'s-start'});
+    else zurUebersicht();
+  });
+}
+async function naechsterSchuetze(){ const alt=Z; await post(`/api/s/${S}/lauf/abbrechen`); gewaehlt.bewerb=alt.bewerb; gewaehlt.modus='match'; diszCache=await get('/api/disziplinen'); gewaehlt.disziplin=diszCache.find(d=>d.name===alt.disziplin)||null; await schuetzenWahl(); }
+
+// ============================================================ Trainingsanalyse
+let AN = {stand:null, zurueck:'s-start'}, ANd = null;
+const zahl = (v,n=1) => v==null ? '–' : Number(v).toFixed(n).replace('.',',');
+async function analyseOeffnen(o){
+  AN = Object.assign({stand:null, zurueck:'s-start'}, o);
+  clearTimeout(laufTimer);
+  const namen = await get('/api/analyse/namen');
+  const nm = o.name || namen[0];
+  if (!namen.includes(nm)) namen.unshift(nm);
+  $('an-name').innerHTML = namen.map(n=>`<option ${n===nm?'selected':''}>${esc(n)}</option>`).join('');
+  $('an-bewerb').innerHTML = Object.entries(G.bewerbe).map(([k,b])=>`<option value="${k}" ${k===(o.bewerb||'praezision')?'selected':''}>${esc(b.name)}</option>`).join('');
+  $('an-sitzung').innerHTML = o.sitzung ? `<option value="${esc(o.sitzung)}" selected></option>` : '';
+  $('an-zurueck').onclick = () => { if (AN.zurueck==='s-lauf'){ zeige('s-lauf'); tastenSig=''; laufTakt(); } else if (AN.zurueck==='s-start') zurUebersicht(); else zeige(AN.zurueck); };
+  zeige('s-analyse'); ladeAnalyse();
+}
+async function ladeAnalyse(kalGewaehlt){
+  const q = new URLSearchParams({name:$('an-name').value, bewerb:$('an-bewerb').value, sitzung:$('an-sitzung').value||''});
+  if (kalGewaehlt && $('an-kal').value) q.set('kaliber', $('an-kal').value);
+  if (AN.stand) q.set('stand', AN.stand);
+  const d = ANd = await get('/api/analyse?'+q);
+  if (d.leer){ $('an-sitzung').innerHTML=''; $('an-inhalt').innerHTML='<div class="an-box"><h2>Noch keine gespeicherten Trainings</h2><div class="dim">Training starten und „'+esc(d.name)+'“ wählen – jede Scheibe wird gespeichert und hier ausgewertet.</div></div>'; return; }
+  const kname = mm => ((G.kaliber_liste||[]).find(k=>Math.abs(k[1]-mm)<0.05)||[String(mm).replace('.',',')+' mm'])[0];
+  $('an-kal').innerHTML = d.kaliber_liste.map(k=>`<option value="${k}" ${Math.abs(k-d.kaliber)<0.05?'selected':''}>${esc(kname(k))}</option>`).join('');
+  $('an-kal').style.display = d.kaliber_liste.length > 1 ? '' : 'none';
+  $('an-sitzung').innerHTML = d.liste.map(l=>`<option value="${esc(l.sitzung)}" ${l.sitzung===d.sitzung?'selected':''}>${esc(l.datum)} · ${l.schuss} Schuss${l.schnitt!=null?' · Ø '+zahl(l.schnitt,2):''}</option>`).join('');
+  const k = d.k, v = d.vergleich || {};
+  const delta = (dv, n, besserNegativ, einheit='') => dv==null ? '' :
+     `<i class="${(besserNegativ ? dv<0 : dv>0) ? 'besser' : (dv===0?'':'schlechter')}">${dv>0?'+':''}${zahl(dv,n)}${einheit}</i>`;
+  const kart = (wert, titel, zusatz='') => `<div><span>${titel}</span><b>${wert}</b>${zusatz}</div>`;
+  let h = `<div class="an-grid">
+   <div class="an-box"><h2>Trefferbild${d.live?' <span class="badge ok">inkl. laufender Scheibe</span>':''}</h2>
+     <canvas id="an-canvas" width="900" height="900"></canvas>
+     <div class="dim" style="font-size:15px">✚ rot = mittlerer Treffpunkt · Kreis = 50 % der Treffer${v.mtp&&v.mtp[0]!=null?' · ✚ grau = Ø der letzten '+v.anzahl+' Trainings':''} · Farben = Scheiben (${d.scheiben})</div></div>
+   <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+    <div class="an-box"><h2>${esc(d.name)} · ${esc(d.datum)} · ${esc(kname(d.kaliber))}</h2>
+     <div class="kz">
+      ${kart(k.schuss, 'Schuss', `<span>${d.scheiben} Scheibe${d.scheiben>1?'n':''}</span>`)}
+      ${kart(k.ringe ?? '–', 'Ringe', ` <span>X: ${k.x ?? 0}</span>`)}
+      ${kart(zahl(k.schnitt,2), 'Ø Ringe / Schuss', v.schnitt!=null ? `<span>vorher Ø ${zahl(v.schnitt,2)}</span> ${delta(v.d_schnitt,2,false)}` : '')}
+      ${kart((k.zehner_quote ?? 0)+' %', 'Zehner-Quote (10 + X)', v.zehner_quote!=null ? `<span>vorher ${Math.round(v.zehner_quote)} %</span> ${delta(v.d_zehner_quote,0,false,' %')}` : '')}
+      ${kart(zahl(k.r50)+' mm', 'Streuung (50 %-Kreis, Radius)', v.r50!=null ? `<span>vorher ${zahl(v.r50)} mm</span> ${delta(v.d_r50,1,true,' mm')}` : '')}
+      ${kart(zahl(k.streukreis,0)+' mm', 'Streukreis (Lochrand zu Lochrand)')}
+     </div>
+     <div style="font-size:19px"><b>Treffpunktlage:</b> ${k.mtp_abstand!=null ? (k.mtp_text==='mittig'?'mittig':esc(k.mtp_text)+', '+zahl(k.mtp_abstand)+' mm von der Mitte ('+k.mtp_uhr+' Uhr)') : '–'}
+       ${k.sd?` · <span class="dim">Streuung waagrecht ${zahl(k.sd[0])} / senkrecht ${zahl(k.sd[1])} mm</span>`:''}</div>
+     ${v.bester!=null?`<div class="dim">Bestes Training bisher: Ø ${zahl(v.bester,2)} Ringe/Schuss</div>`:''}
+    </div>
+    <div class="an-box"><h2>Ringverteilung</h2><div class="vert">${verteilungHtml(k.verteilung||{}, k.schuss)}</div></div>
+    <div class="an-box"><h2>Hinweise</h2><ul class="hinw">${(k.hinweise||[]).map(x=>`<li>${esc(x)}</li>`).join('')}${d.trend.visier?`<li><b>${esc(d.trend.visier)}</b></li>`:''}</ul></div>
+   </div></div>
+   <div class="an-box"><h2>Trend</h2><div style="font-size:19px">${esc(d.trend.text)}</div>
+     <div class="raster r2"><div><div class="dim">Ø Ringe pro Schuss</div><canvas class="trend-c" id="tr-schnitt" width="900" height="300"></canvas></div>
+     <div><div class="dim">Streuung (50 %-Kreis, mm) – kleiner ist besser</div><canvas class="trend-c" id="tr-r50" width="900" height="300"></canvas></div></div>
+     <div class="dim" style="font-size:15px">Punkte = einzelne Trainings (ab 5 Schuss) · Linie = gleitender Schnitt über 3 Trainings · gestrichelt = Trend der letzten 10</div></div>`;
+  $('an-inhalt').innerHTML = h;
+  zeichneTrefferbild(d);
+  zeichneTrend('tr-schnitt', d.trend.punkte.map(p=>p.schnitt), d.trend.punkte, false);
+  zeichneTrend('tr-r50', d.trend.punkte.map(p=>p.r50), d.trend.punkte, true);
+}
+function verteilungHtml(v, n){
+  const keys = ['X','10','9','8','7','6','5','4','3','2','1','0'].filter((x,i)=> v[x] || i<6);
+  const m = Math.max(1, ...Object.values(v));
+  return keys.map(x=>`<div><b style="color:var(--text)">${v[x]||''}</b><span style="height:${(v[x]||0)/m*85}%"></span>${x}</div>`).join('');
+}
+const FARBEN = ['#3fb950','#58a6ff','#d29922','#bc8cff','#39c5cf','#f778ba','#a5d6ff','#7ee787'];
+function zeichneTrefferbild(d){
+  const c = $('an-canvas'), g = c.getContext('2d'), W = c.width, sch = d.scheibe, k = d.k;
+  g.clearRect(0,0,W,W);
+  const tr = d.treffer, maxR = Math.max(0, ...tr.map(t=>Math.max(Math.abs(t.x), Math.abs(t.y))));
+  let R;
+  if (sch.typ==='ringe'){
+    const aussen = Math.max(...Object.values(sch.ringe_mm))/2;
+    R = Math.min(aussen+8, Math.max(sch.spiegel_mm/2+25, maxR+25));
+  } else R = Math.max(sch.silhouette_mm[0], sch.silhouette_mm[1])/2 + 30;
+  const s = W/2/R, X = x => W/2 + x*s, Y = y => W/2 - y*s;
+  g.fillStyle = '#f4f1e8'; g.fillRect(0,0,W,W);
+  if (sch.typ==='ringe'){
+    g.fillStyle='#111'; g.beginPath(); g.arc(W/2,W/2,sch.spiegel_mm/2*s,0,7); g.fill();
+    const ringe = Object.entries(sch.ringe_mm).map(([w,dm])=>[+w,dm]).sort((a,b)=>b[1]-a[1]);
+    g.lineWidth = 2; g.font = `${Math.max(14, 11*s)}px system-ui`; g.textAlign='center'; g.textBaseline='middle';
+    ringe.forEach(([w,dm])=>{ const r=dm/2*s, drin = dm/2 <= sch.spiegel_mm/2 + 0.1;
+      g.strokeStyle = drin ? '#ddd' : '#222'; g.beginPath(); g.arc(W/2,W/2,r,0,7); g.stroke();
+      if (w<10 && r < W/2){ const r2 = r - (ringe.find(q=>q[0]===w+1)||[0,0])[1]/2*s; g.fillStyle = drin ? '#bbb' : '#444'; g.fillText(w, W/2, W/2 - r + r2/2); } });
+    if (sch.innenzehner_mm){ g.strokeStyle='#ddd'; g.setLineDash([6,6]); g.beginPath(); g.arc(W/2,W/2,sch.innenzehner_mm/2*s,0,7); g.stroke(); g.setLineDash([]); }
+  } else {
+    const [bw,bh] = sch.silhouette_mm; g.fillStyle='#222'; g.beginPath();
+    if (g.roundRect) g.roundRect(X(-bw/2),Y(bh/2),bw*s,bh*s,bw*s*0.25); else g.rect(X(-bw/2),Y(bh/2),bw*s,bh*s); g.fill();
+  }
+  // Treffer
+  const kal = (d.kaliber||9)/2*s;
+  tr.forEach(t=>{ g.fillStyle = FARBEN[t.scheibe % FARBEN.length]; g.strokeStyle='#000'; g.lineWidth=1.5;
+    g.beginPath(); g.arc(X(t.x),Y(t.y),Math.max(kal,4),0,7); g.fill(); g.stroke(); });
+  // vorheriger Schnitt
+  const v = d.vergleich;
+  const kreuz = (x,y,farbe,gr,lw) => { g.strokeStyle=farbe; g.lineWidth=lw; g.beginPath(); g.moveTo(X(x)-gr,Y(y)); g.lineTo(X(x)+gr,Y(y)); g.moveTo(X(x),Y(y)-gr); g.lineTo(X(x),Y(y)+gr); g.stroke(); };
+  if (v && v.mtp && v.mtp[0]!=null) kreuz(v.mtp[0], v.mtp[1], '#888', 16, 4);
+  if (k.mtp){
+    g.strokeStyle='#ff3b3b'; g.lineWidth=3; g.setLineDash([10,8]); g.beginPath(); g.arc(X(k.mtp[0]),Y(k.mtp[1]),Math.max(k.r50*s,6),0,7); g.stroke(); g.setLineDash([]);
+    kreuz(k.mtp[0], k.mtp[1], '#ff3b3b', 22, 5);
+  }
+}
+function zeichneTrend(id, werte, punkte, kleinerBesser){
+  const c = $(id), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0,0,W,H);
+  const p = werte.map((w,i)=>[i,w]).filter(q=>q[1]!=null);
+  g.font='22px system-ui'; g.fillStyle='#9aa4b2';
+  if (p.length < 2){ g.fillText('Noch zu wenige Trainings für eine Kurve', 30, H/2); return; }
+  const L=70, Rr=20, T=20, B=46, n = werte.length;
+  let lo = Math.min(...p.map(q=>q[1])), hi = Math.max(...p.map(q=>q[1])); const pad = Math.max((hi-lo)*0.15, kleinerBesser?2:0.2); lo-=pad; hi+=pad;
+  const X = i => L + (n===1?0:i/(n-1))*(W-L-Rr), Y = v => T + (hi-v)/(hi-lo)*(H-T-B);
+  g.strokeStyle='#2c333d'; g.lineWidth=1; g.textAlign='right'; g.textBaseline='middle';
+  for (let j=0;j<=4;j++){ const v = lo + (hi-lo)*j/4; g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-Rr,Y(v)); g.stroke(); g.fillText(zahl(v, kleinerBesser?0:1), L-8, Y(v)); }
+  g.textAlign='center'; g.textBaseline='top';
+  const schritt = Math.ceil(n/6);
+  punkte.forEach((q,i)=>{ if (i%schritt===0 || i===n-1){ const dd=q.datum.split('-'); g.fillText(dd.length===3?dd[2]+'.'+dd[1]+'.':q.datum, X(i), H-B+12); } });
+  // gleitender Schnitt
+  g.strokeStyle='#2f81f7'; g.lineWidth=4; g.beginPath();
+  p.forEach((q,j)=>{ const f = p.slice(Math.max(0,j-2), j+1); const m = f.reduce((a,b)=>a+b[1],0)/f.length; j? g.lineTo(X(q[0]),Y(m)) : g.moveTo(X(q[0]),Y(m)); }); g.stroke();
+  // Regression letzte 10
+  const r = p.slice(-10);
+  if (r.length >= 3){ const mx = r.reduce((a,b)=>a+b[0],0)/r.length, my = r.reduce((a,b)=>a+b[1],0)/r.length;
+    const st = r.reduce((a,b)=>a+(b[0]-mx)*(b[1]-my),0) / r.reduce((a,b)=>a+(b[0]-mx)**2,0);
+    const gut = kleinerBesser ? st < 0 : st > 0;
+    g.strokeStyle = Math.abs(st) < (kleinerBesser?0.3:0.02) ? '#9aa4b2' : (gut ? '#4cd27f' : '#ff7070'); g.lineWidth=3; g.setLineDash([12,8]);
+    g.beginPath(); g.moveTo(X(r[0][0]), Y(my + st*(r[0][0]-mx))); g.lineTo(X(r[r.length-1][0]), Y(my + st*(r[r.length-1][0]-mx))); g.stroke(); g.setLineDash([]); }
+  p.forEach((q,j)=>{ g.fillStyle = j===p.length-1 ? '#ff3b3b' : '#eef1f5'; g.beginPath(); g.arc(X(q[0]),Y(q[1]), j===p.length-1?9:6, 0, 7); g.fill(); });
+}
+
+// ============================================================ Ergebnisse
+async function ladeErgebnisse(){
+  const b=$('e-bewerb');
+  if (!b.options.length){ b.innerHTML = '<option value="">Alle Bewerbe</option>' + Object.entries(G.bewerbe).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join(''); }
+  const alle = await get('/api/disziplinen');
+  const d=$('e-disz'), alt=d.value;
+  const namen=[...new Set(alle.filter(x=>!b.value||x.bewerb===b.value).map(x=>x.name))];
+  d.innerHTML = '<option value="">Alle Disziplinen</option>' + namen.map(n=>`<option ${n===alt?'selected':''}>${esc(n)}</option>`).join('');
+  const kl=$('e-klasse'), altK=kl.value, klassen=await get('/api/klassen');
+  kl.innerHTML = '<option value="">Alle Klassen</option>' + klassen.map(k=>`<option ${k===altK?'selected':''}>${esc(k)}</option>`).join('');
+  const q = new URLSearchParams({bewerb:b.value, disziplin:d.value, modus:$('e-modus').value, klasse:kl.value});
+  const z = await get('/api/ergebnisse?'+q);
+  const n = Math.max(0, ...z.map(r=>r.serien.length));
+  $('e-liste').innerHTML = z.length ? `<table class="erg"><tr><th>Rang</th><th>Name</th><th>Verein</th><th>Klasse</th><th>Stand</th><th>Disziplin</th>${Array.from({length:n},(_,i)=>`<th class="zahl">S${i+1}</th>`).join('')}<th class="zahl">Gesamt</th><th class="zahl">X</th></tr>` +
+    z.map(r=>`<tr class="klick" onclick="zeigeDurchgang(${r.id})"><td>${r.rang}</td><td><b>${esc(r.name||'(ohne Namen)')}</b></td><td>${esc(r.verein)}</td><td>${esc(r.klasse)}</td><td>${esc(r.stand)}</td><td class="dim">${esc(r.disziplin_name)}<br><span style="font-size:14px">${(r.beginn||'').slice(0,16).replace('T',' ')}${r.status==='laeuft'?' · läuft (vorläufig)':(r.status!=='fertig'?' · '+r.status:'')}</span></td>${Array.from({length:n},(_,i)=>`<td class="zahl">${r.serien[i]?r.serien[i].summe:''}</td>`).join('')}<td class="zahl"><b>${r.gesamt}</b></td><td class="zahl">${r.x}</td></tr>`).join('') + '</table>'
+    : '<div class="dim">Noch keine Ergebnisse.</div>';
+}
+async function zeigeDurchgang(id){
+  const d = await get('/api/durchgang/'+id);
+  modal(`<h2>${esc(d.name||'(ohne Namen)')} · ${esc(d.disziplin_name)}</h2><div class="dim">Stand ${esc(d.stand)} · ${(d.beginn||'').replace('T',' ')}</div>
+   <table class="erg">${d.serien.map(s=>`<tr><td>${esc(s.name)}${s.probe?' (Probe)':''}</td><td>${s.treffer.join(' · ')}</td><td class="zahl"><b>${s.summe}</b></td><td>${s.bild?`<button class="klein" onclick="window.open('/bilder/${s.bild}')">Bild</button>`:''}</td></tr>`).join('')}</table>
+   <div class="fuss"><button class="bad" onclick="frage('Ergebnis löschen?','Löschen',()=>fetch('/api/durchgang/${id}',{method:'DELETE'}).then(ladeErgebnisse))">Löschen</button><div class="rechts"><button onclick="modalZu()">Schließen</button></div></div>`);
+}
+function csvExport(){
+  const q = new URLSearchParams({bewerb:$('e-bewerb').value, disziplin:$('e-disz').value, modus:$('e-modus').value, klasse:$('e-klasse').value});
+  window.location = '/api/ergebnisse.csv?'+q; toast('CSV gespeichert (auch im Ordner „daten“)');
+}
+
+// ============================================================ Schützen
+async function ladeSchuetzenVerw(){
+  schuetzenCache = await get('/api/schuetzen');
+  $('sv-anz').textContent = schuetzenCache.length + ' Schützen';
+  $('sv-liste').innerHTML = schuetzenCache.map(s=>`<div class="zeile"><b>${esc(name(s))}</b><span class="dim">${esc(s.verein||'')} ${s.klasse?'· '+esc(s.klasse):''} ${s.disziplin?'· '+esc(s.disziplin):''}</span>
+    <div class="rechts"><span class="dim">${s.squad?'🕘 '+esc(s.squad)+' · ':''}${s.startnr?'Nr. '+esc(s.startnr):''} ${s.stand?'· Stand '+esc(s.stand):''}</span>
+    <button class="klein" onclick="schuetzeBearbeiten(${s.id})">✏️</button>
+    <button class="klein bad" onclick="frage('${esc(name(s))} löschen?','Löschen',()=>fetch('/api/schuetzen/${s.id}',{method:'DELETE'}).then(ladeSchuetzenVerw))">🗑</button></div></div>`).join('')
+    || '<div class="dim">Noch keine Schützen.</div>';
+}
+function schuetzeBearbeiten(id, ausWahl){
+  const s = schuetzenCache.find(x=>x.id===id) || {};
+  const f = (k,l,num) => `<label>${l}<input id="se-${k}" class="kbinput" ${num?'data-num="1"':''} value="${esc(s[k]||'')}"></label>`;
+  modal(`<h2>${id?'Schütze bearbeiten':'Neuer Schütze'}</h2>
+    <div class="raster r2">${f('vorname','Vorname')}${f('nachname','Nachname')}${f('verein','Verein')}${f('klasse','Klasse')}${f('startnr','Startnummer',1)}${f('stand','Stand',1)}${f('squad','Squad / Startzeit')}${f('disziplin','Disziplin (Info)')}</div>
+    <div class="fuss"><button onclick="modalZu()">Abbrechen</button><div class="rechts"><button class="ok" id="se-ok">Speichern</button></div></div>`);
+  $('se-ok').onclick = async () => {
+    const d = {id}; ['vorname','nachname','verein','klasse','startnr','stand','squad','disziplin'].forEach(k=>d[k]=$('se-'+k).value.trim());
+    if (!d.nachname && !d.vorname) return toast('Bitte Namen eingeben');
+    const r = await post('/api/schuetzen', d); modalZu();
+    if (ausWahl){ schuetzenCache = await get('/api/schuetzen'); waehleSchuetze(r.id); } else ladeSchuetzenVerw();
+  };
+}
+async function importieren(inp){
+  if (!inp.files.length) return;
+  const fd = new FormData(); fd.append('datei', inp.files[0]);
+  const r = await (await fetch('/api/import',{method:'POST',body:fd})).json();
+  inp.value='';
+  if (!r.ok) return modal(`<h2>Import fehlgeschlagen</h2><div>${esc(r.fehler)}</div><button onclick="modalZu()">OK</button>`);
+  modal(`<h2>Import fertig</h2><div>${r.neu} neu, ${r.aktualisiert} aktualisiert${r.uebersprungen?', '+r.uebersprungen+' Abgemeldete übersprungen':''}.</div><div class="dim">Erkannte Spalten: ${Object.entries(r.spalten).map(([k,v])=>esc(k)+' ← „'+esc(v)+'“').join(', ')}</div><button onclick="modalZu()">OK</button>`);
+  ladeSchuetzenVerw();
+}
+
+// ============================================================ Disziplinen
+let diszZurueck='s-disziplinen', diszEdit=null;
+async function ladeDiszVerw(){
+  diszCache = await get('/api/disziplinen');
+  $('dv-liste').innerHTML = Object.entries(G.bewerbe).map(([k,b])=>`<h2 style="margin-top:8px">${esc(b.name)}</h2>` +
+    diszCache.filter(d=>d.bewerb===k).map(d=>`<div class="zeile" onclick="diszBearbeiten('${d.id}','s-disziplinen')"><b>${esc(d.name)}</b><span class="dim">${d.abschnitte.map(a=>a.schuss+(a.zeit_s?'/'+a.zeit_s+'s':'')).join(' · ')}</span></div>`).join('')).join('');
+}
+async function diszBearbeiten(id, zurueck){
+  diszCache = await get('/api/disziplinen');
+  diszZurueck = zurueck;
+  diszEdit = JSON.parse(JSON.stringify(diszCache.find(d=>d.id===id) || {id:null, bewerb:gewaehlt.bewerb||'praezision', name:'', abschnitte:[]}));
+  $('de-name').value = diszEdit.name;
+  $('de-bewerb').innerHTML = Object.entries(G.bewerbe).map(([k,b])=>`<option value="${k}" ${k===diszEdit.bewerb?'selected':''}>${esc(b.name)}</option>`).join('');
+  $('de-loeschen').style.display = id ? '' : 'none';
+  zeigeAbschnitte(); zeige('s-disz-edit');
+}
+function leseAbschnitte(){
+  diszEdit.abschnitte = [...$('de-abschnitte').children].map(tr=>({
+    name: tr.querySelector('.a-name').value, schuss: +tr.querySelector('.a-schuss').value||0,
+    zeit_s: +tr.querySelector('.a-zeit').value||0, probe: tr.querySelector('.a-probe').checked,
+    scheibe: tr.querySelector('.a-scheibe').value, info: tr.querySelector('.a-info').value}));
+}
+function zeigeAbschnitte(){
+  const b = $('de-bewerb').value || diszEdit.bewerb;
+  const sch = G.bewerbe[b].scheiben;
+  $('de-abschnitte').innerHTML = diszEdit.abschnitte.map((a,i)=>`<tr>
+    <td><input class="a-name kbinput" value="${esc(a.name)}"></td>
+    <td><input class="a-schuss kbinput" data-num="1" value="${a.schuss}"></td>
+    <td><input class="a-zeit kbinput" data-num="1" value="${a.zeit_s}"></td>
+    <td><input type="checkbox" class="a-probe chk" ${a.probe?'checked':''}></td>
+    <td><select class="a-scheibe">${sch.map(k=>`<option value="${k}" ${k===(a.scheibe||sch[0])?'selected':''}>${esc(G.scheiben[k])}</option>`).join('')}</select></td>
+    <td><input class="a-info kbinput" value="${esc(a.info||'')}"></td>
+    <td style="white-space:nowrap"><button class="klein" onclick="abschnittSchieben(${i},-1)">▲</button><button class="klein" onclick="abschnittSchieben(${i},1)">▼</button><button class="klein bad" onclick="leseAbschnitte();diszEdit.abschnitte.splice(${i},1);zeigeAbschnitte()">✕</button></td></tr>`).join('');
+  bindeTastatur($('de-abschnitte'));
+}
+$('de-bewerb') && document.addEventListener('change', e=>{ if(e.target.id==='de-bewerb'){ leseAbschnitte(); diszEdit.bewerb=e.target.value; zeigeAbschnitte(); }});
+function abschnittNeu(){ leseAbschnitte(); const n=diszEdit.abschnitte.filter(a=>!a.probe).length+1; diszEdit.abschnitte.push({name:'Serie '+n, schuss:5, zeit_s:0, probe:false, info:''}); zeigeAbschnitte(); }
+function abschnittSchieben(i,d){ leseAbschnitte(); const a=diszEdit.abschnitte, j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; zeigeAbschnitte(); }
+async function diszSpeichern(){
+  leseAbschnitte(); diszEdit.name=$('de-name').value.trim(); diszEdit.bewerb=$('de-bewerb').value;
+  if (!diszEdit.name) return toast('Bitte Namen eingeben');
+  if (!diszEdit.abschnitte.length) return toast('Mindestens ein Abschnitt');
+  await post('/api/disziplinen', diszEdit); toast('Gespeichert');
+  if (diszZurueck==='s-disziplin'){ await ladeDiszWahl(); } else ladeDiszVerw();
+  zeige(diszZurueck);
+}
+function diszLoeschen(){ frage('Disziplin löschen?','Löschen', async ()=>{ await fetch('/api/disziplinen/'+diszEdit.id,{method:'DELETE'}); if (diszZurueck==='s-disziplin') await ladeDiszWahl(); else ladeDiszVerw(); zeige(diszZurueck); }); }
+
+// ============================================================ Einstellungen, Fokus, Zonen
+let staendeListe=[];
+// ---------------------------------------------------------- Programm-Update
+async function updateInfo(){
+  try { const i = await get('/api/update/info');
+    $('up-version').textContent = i.version;
+    $('up-hinweis').textContent = (i.autostart ? 'Autostart aktiv – Neustart nach dem Update erfolgt von selbst.' : 'Achtung: Autostart nicht eingerichtet – nach dem Update das Programm am Pi neu starten.')
+      + (i.sicherungen.length ? ' Sicherungen: ' + i.sicherungen.length : '');
+    $('up-pin-alt-l').style.visibility = i.pin ? 'visible' : 'hidden'; G.updatePin = i.pin;
+  } catch(e){}
+}
+function pinFragen(weiter){
+  if (!G.updatePin) return weiter('');
+  modal(`<h2>Update-PIN</h2><input id="m-pin" class="kbinput" type="password" inputmode="numeric" style="font-size:26px">
+    <div class="fuss"><button onclick="modalZu()">Abbrechen</button><div class="rechts"><button class="ok" id="m-pin-ok">Weiter</button></div></div>`);
+  $('m-pin-ok').onclick = () => { const p = $('m-pin').value; modalZu(); weiter(p); };
+}
+function updateWaehlen(){ $('up-datei').value=''; $('up-datei').click(); }
+function updateHochladen(datei){
+  if (!datei) return;
+  pinFragen(async pin => {
+    modal('<h2>Update wird geprüft und eingespielt …</h2><div class="dim">' + esc(datei.name) + ' – bitte warten, das dauert bis zu einer Minute.</div>');
+    const fd = new FormData(); fd.append('datei', datei); fd.append('pin', pin);
+    let r; try { r = await (await fetch('/api/update', {method:'POST', body:fd})).json(); }
+    catch(e){ r = {ok:false, fehler:'Keine Verbindung zum Pi'}; }
+    updateErgebnis(r);
+  });
+}
+function updateOnline(){
+  pinFragen(async pin => {
+    modal('<h2>Neueste Version wird geladen …</h2><div class="dim">Der Pi lädt sie aus dem Internet, prüft sie und spielt sie ein. Das dauert bis zu einer Minute.</div>');
+    let r; try { r = await post('/api/update/online', {pin}); } catch(e){ r = {ok:false, fehler:'Keine Verbindung zum Pi'}; }
+    if (r.ok && r.gleich){ modal(`<h2>Schon aktuell</h2><div>Installiert ist bereits die neueste Version (${esc(r.neu)}).</div><div class="fuss"><div class="rechts"><button onclick="modalZu()">OK</button></div></div>`); return; }
+    updateErgebnis(r);
+  });
+}
+function updateZurueck(){
+  frage('Vorherige Programmversion wieder einspielen?', 'Zurücksetzen', () => pinFragen(async pin => {
+    modal('<h2>Vorherige Version wird eingespielt …</h2>');
+    let r; try { r = await post('/api/update/zurueck', {pin}); } catch(e){ r = {ok:false, fehler:'Keine Verbindung zum Pi'}; }
+    updateErgebnis(r);
+  }));
+}
+function updateErgebnis(r){
+  if (!r.ok){ modal(`<h2>Update nicht eingespielt</h2><div>${esc(r.fehler||'Unbekannter Fehler')}</div><div class="dim">Das bisherige Programm läuft unverändert weiter.</div><div class="fuss"><div class="rechts"><button onclick="modalZu()">OK</button></div></div>`); return; }
+  if (!r.neustart){ modal(`<h2>Eingespielt: ${esc(r.neu)}</h2><div>Der Autostart ist nicht eingerichtet. Bitte das Programm am Pi mit Strg+C beenden und wieder starten, danach diese Seite neu laden.</div><div class="fuss"><div class="rechts"><button onclick="modalZu()">OK</button></div></div>`); return; }
+  modal(`<h2>Eingespielt: ${esc(r.neu)}</h2><div id="m-neustart">Programm startet neu …</div>`);
+  const t0 = Date.now();
+  setTimeout(function warten(){
+    fetch('/api/update/info', {cache:'no-store'}).then(x=>x.json()).then(i=>{ if (i.version===r.neu) location.reload(); else throw 0; })
+      .catch(()=>{ if (Date.now()-t0 > 90000) $('m-neustart').textContent = 'Der Pi meldet sich nicht. Seite in einer Minute neu laden; hilft das nicht, am Pi „sudo systemctl status trefferanzeige“ prüfen.'; else setTimeout(warten, 2000); });
+  }, 4000);
+}
+async function updatePinSpeichern(){
+  const r = await post('/api/einstellungen', {update_pin_neu:$('up-pin-neu').value, update_pin_alt:$('up-pin-alt').value});
+  if (r.ok){ toast($('up-pin-neu').value ? 'Update-PIN gespeichert' : 'Update-PIN entfernt'); $('up-pin-neu').value=''; $('up-pin-alt').value=''; updateInfo(); }
+  else toast(r.fehler || 'Fehler');
+}
+
+async function ladeEinst(){
+  updateInfo();
+  staendeListe = await get('/api/staende'); staendeZeigen();
+  $('ei-standwahl').innerHTML = G.staende.map(n=>`<option ${n===S?'selected':''}>${esc(n)}</option>`).join('');
+  const e=G.einstellungen; $('ei-kaliber').value=e.kaliber;
+  $('ei-schwelle').value=e.schwelle; $('ei-schw-w').textContent=e.schwelle; $('ei-tast').value=tastaturAn()?'1':'0';
+  $('ei-stamm').value=e.stammschuetze||'Roland'; $('ei-hand').value=e.hand||'rechts';
+}
+async function einstSpeichern(){
+  staendeLesen();
+  await post('/api/staende', staendeListe.map(e=>({nr:e.nr, adresse:e.adresse})));
+  G = await get('/api/grunddaten'); $('p-nav').dataset.sig=''; $('karten').dataset.n='';
+  const r = await post('/api/einstellungen',{kaliber:parseFloat(String($('ei-kaliber').value).replace(',','.'))||9,
+    schwelle:+$('ei-schwelle').value, stammschuetze:$('ei-stamm').value.trim()||'Roland', hand:$('ei-hand').value});
+  try { localStorage.setItem('tastatur', $('ei-tast').value); } catch(e){}
+  document.querySelectorAll('input.kbinput').forEach(i=>{ i.removeAttribute('inputmode'); if (tastaturAn()) i.setAttribute('inputmode','none'); else if (i.dataset.num) i.setAttribute('inputmode','decimal'); });
+  G.einstellungen=r.einstellungen; toast('Gespeichert'); setTimeout(ladeEinst, 1500);
+}
+function staendeZeigen(){
+  $('ei-staende').innerHTML = staendeListe.map((e,i)=>`<div class="zeile">
+    <label style="width:120px">Stand<input class="st-nr kbinput" data-num="1" value="${esc(e.nr)}"></label>
+    <label style="flex:1">Adresse des Stand-Pi<input class="st-adr kbinput" value="${esc(e.adresse)}"></label>
+    <span class="badge ${e.online?'ok':'bad'}">${e.online?'erreichbar':'nicht erreichbar'}</span>
+    <button class="klein bad" onclick="staendeLesen();staendeListe.splice(${i},1);staendeZeigen()">✕</button></div>`).join('');
+  bindeTastatur($('ei-staende'));
+}
+function staendeLesen(){
+  staendeListe = [...document.querySelectorAll('#ei-staende .zeile')].map((z,i)=>({nr:z.querySelector('.st-nr').value.trim(), adresse:z.querySelector('.st-adr').value.trim(), online:(staendeListe[i]||{}).online}));
+}
+let fokusT=null, fokusMax=0;
+function fokusStart(){ clearInterval(fokusT); fokusMax=0; fokusT=setInterval(async()=>{
+  $('fokusbild').src=`/api/s/${S}/fokus.jpg?t=`+Date.now();
+  const z=await get(`/api/s/${S}/zustand`); fokusMax=Math.max(fokusMax,z.fokus);
+  $('fokus-wert').textContent=z.fokus; $('fokus-max').textContent=fokusMax; $('fokus-balken').style.width=(fokusMax?100*z.fokus/fokusMax:0)+'%';
+},700); }
+function fokusStop(){ clearInterval(fokusT); }
+let liveT=null, liveZurueck='s-einst', liveLaedt=false;
+function liveStart(zurueck){
+  liveZurueck = zurueck || 's-einst'; $('live-info').textContent = 'Stand ' + S; zeige('s-live'); clearInterval(liveT);
+  const img = $('livebild'); img.onload = img.onerror = () => { liveLaedt = false; };
+  const takt = async () => {
+    if (!liveLaedt){ liveLaedt = true; img.src = `/api/s/${S}/live.jpg?b=1280&t=` + Date.now(); }
+    try { const z = await get(`/api/s/${S}/zustand`); $('live-status').textContent = z.bereit ? 'Scheibe erkannt' : z.status;
+          $('live-status').className = 'badge ' + (z.bereit ? 'ok' : ''); } catch(e){}
+  };
+  takt(); liveT = setInterval(takt, 600);
+}
+function liveStop(fokus){ clearInterval(liveT); if (fokus){ zeige('s-fokus'); fokusStart(); } else zeige(liveZurueck); }
+let zonenWert=10, zonenT=null, zonenKey='ppc';
+async function zonenStart(k){
+  zonenKey=k;
+  await post(`/api/s/${S}/zonen/start`,{scheibe:k}); $('zo-titel').textContent='Zonen einlernen – '+G.scheiben[k]+' (Stand '+S+')';
+  $('zo-werte').innerHTML=['X',10,9,8,7,6,5,4,3,2,1].map(w=>`<button id="zw-${w}" onclick="zonenWert='${w}';zonenWerteZeigen()">${w}</button>`).join('');
+  zonenWert=7; zonenWerteZeigen(); zeige('s-zonen'); clearInterval(zonenT); zonenT=setInterval(zonenBild,1500); zonenBild();
+}
+function zonenWerteZeigen(){ document.querySelectorAll('#zo-werte button').forEach(b=>b.classList.toggle('acc', b.textContent==String(zonenWert))); }
+async function zonenBild(){ $('zonenbild').src=`/api/s/${S}/zonen/bild.jpg?t=`+Date.now(); const z=await get(`/api/s/${S}/zustand`); $('zo-status').textContent=z.bereit?'Scheibe erkannt':'⏳ '+z.status; Z=z; }
+async function zonenKlick(ev){
+  if (!Z||!Z.bereit) return toast('Scheibe noch nicht erkannt');
+  const r=$('zonenbild').getBoundingClientRect();
+  const x=(ev.clientX-r.left)/r.width*Z.kanon[0], y=(ev.clientY-r.top)/r.height*Z.kanon[1];
+  const res=await post(`/api/s/${S}/zonen/klick`,{x,y,wert:zonenWert}); if(!res.ok) toast(res.fehler); zonenBild();
+}
+function zonenStop(){ clearInterval(zonenT); }
+
+// ============================================================ Bildschirmtastatur
+let kbFeld=null, kbShift=false;
+function bindeTastatur(wurzel){
+  wurzel.querySelectorAll('input.kbinput').forEach(i=>{
+    if (i._kb) return; i._kb=true;
+    i.setAttribute('autocomplete','off');
+    if (tastaturAn()) i.setAttribute('inputmode','none'); else if (i.dataset.num) i.setAttribute('inputmode','decimal');
+    i.addEventListener('focus', ()=>{ if (tastaturAn()) kbAuf(i); });
+  });
+}
+function kbAuf(feld){ kbFeld=feld; kbZeichnen(); $('kb').classList.add('on'); setTimeout(()=>feld.scrollIntoView({block:'center'}),50); }
+function kbZu(){ $('kb').classList.remove('on'); if(kbFeld) kbFeld.blur(); kbFeld=null; }
+function kbZeichnen(){
+  const num = kbFeld && kbFeld.dataset.num;
+  let reihen = num ? [['1','2','3'],['4','5','6'],['7','8','9'],[',','0','⌫']] :
+    [['1','2','3','4','5','6','7','8','9','0','ß','⌫'],['q','w','e','r','t','z','u','i','o','p','ü'],['a','s','d','f','g','h','j','k','l','ö','ä'],['⇧','y','x','c','v','b','n','m','-','.']];
+  let html = reihen.map(r=>'<div class="reihe">'+r.map(k=>`<button data-k="${k}">${kbShift&&k.length===1?k.toUpperCase():k}</button>`).join('')+'</div>').join('');
+  html += `<div class="reihe">${num?'':'<button data-k=" " class="breit">Leertaste</button>'}<button data-k="ok" class="ok">✔ Fertig</button></div>`;
+  $('kb').innerHTML = html;
+}
+$('kb').addEventListener('pointerdown', ev=>{
+  const b = ev.target.closest('button'); if (!b || !kbFeld) return; ev.preventDefault();
+  const k = b.dataset.k;
+  if (k==='ok') return kbZu();
+  if (k==='⌫') kbFeld.value = kbFeld.value.slice(0,-1);
+  else if (k==='⇧'){ kbShift=!kbShift; return kbZeichnen(); }
+  else { let c = kbShift ? k.toUpperCase() : k;
+    if (!kbShift && kbFeld.value.length===0 && !kbFeld.dataset.num && k.length===1) c = k.toUpperCase();
+    kbFeld.value += c; if (kbShift){ kbShift=false; kbZeichnen(); } }
+  kbFeld.dispatchEvent(new Event('input'));
+});
+document.addEventListener('pointerdown', ev=>{ if ($('kb').classList.contains('on') && !ev.target.closest('#kb') && !ev.target.closest('input')) kbZu(); });
+
+init();
+</script>
+</body>
+</html>

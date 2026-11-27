@@ -1,16 +1,27 @@
-# Trefferanzeige – App für das Fire-Tablet
+# Trefferanzeige – Schützenverein Kellerberg
 
-Android-App (APK) für die optische Trefferanzeige des Schützenvereins Kellerberg.
-Sie zeigt die Oberfläche des Stand-Pi im Vollbild:
+Optische Trefferanzeige für Papierscheiben (Raspberry Pi 5 + HQ-Kamera) und die App für das Fire-Tablet.
 
-- eigenes Icon am Startbildschirm
-- Vollbild ohne Browser- und Android-Leiste
-- Bildschirm bleibt an, solange die App offen ist
-- merkt sich die Adresse des Pi (beim ersten Start abgefragt; später: Zurück-Taste → „Adresse des Pi ändern“)
-- Datei-Auswahl für Compsign-Import und Programm-Update, CSV-Export über den Browser
+| Ordner | Inhalt |
+|---|---|
+| `pi/trefferanzeige/` | Programm für den Raspberry Pi (Erkennung, Zentrale, Weboberfläche) |
+| `app/` | Android-App (APK) für das Fire-Tablet |
 
-## APK bauen
+## Downloads (immer die neueste Version)
 
-Jeder Push auf `main` baut die APK automatisch (GitHub Actions) und legt sie unter
-**Releases** ab. Am Fire-Tablet die neueste `Trefferanzeige.apk` herunterladen und installieren.
-Die App ist mit einem festen Schlüssel signiert, neue Versionen lassen sich über die alte installieren.
+- App fürs Fire-Tablet: <https://github.com/warum4711-ui/Trefferanzeige-App/releases/latest/download/Trefferanzeige.apk>
+- Programm für den Pi: <https://github.com/warum4711-ui/Trefferanzeige-App/releases/latest/download/trefferanzeige.zip>
+
+Jeder Push auf `main` baut beides automatisch (GitHub Actions) und legt es unter **Releases** ab.
+
+## Pi-Programm aktualisieren
+
+- Am Tablet: **Einstellungen → Programm → 🌐 Neueste Version laden** (der Pi braucht Internet), oder
+  **⬆ Aus Datei aktualisieren** mit der heruntergeladenen `trefferanzeige.zip`.
+- Per SSH: `wget -O ~/trefferanzeige.zip https://github.com/warum4711-ui/Trefferanzeige-App/releases/latest/download/trefferanzeige.zip && cd ~ && unzip -o trefferanzeige.zip && sudo systemctl restart trefferanzeige`
+
+## App
+
+- eigenes Icon, Vollbild ohne Android-Leiste, Bildschirm bleibt an
+- merkt sich die Adresse des Pi (Zurück-Taste → „Adresse des Pi ändern“)
+- neue Versionen lassen sich über die alte installieren (fester Signaturschlüssel)

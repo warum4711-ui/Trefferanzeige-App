@@ -1,0 +1,18 @@
+# Autostart: Stand 1 + Zentrale auf einem Pi (Kamera mit 100-mm-Objektiv, volle Auflösung)
+#   sudo cp ~/trefferanzeige/trefferanzeige.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now trefferanzeige
+# Anderer Benutzer als "pi": User= und die beiden Pfade anpassen.
+[Unit]
+Description=Trefferanzeige Stand 1 + Zentrale
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/trefferanzeige
+ExecStart=/usr/bin/python3 /home/pi/trefferanzeige/zentrale.py --lokal 1 --breite 4056 --hoehe 3040
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

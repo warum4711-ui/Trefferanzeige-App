@@ -1,0 +1,17 @@
+# Autostart des Stand-Dienstes auf jedem Stand-Pi:
+#   sudo cp stand.service /etc/systemd/system/ && sudo systemctl enable --now stand
+# Bei hochkant montierter Kamera (PPC) ExecStart um  --drehen 90  ergänzen.
+[Unit]
+Description=Trefferanzeige Stand-Dienst (Kamera + Auswertung)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/trefferanzeige
+ExecStart=/usr/bin/python3 /home/pi/trefferanzeige/stand_dienst.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
