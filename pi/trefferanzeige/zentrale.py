@@ -1236,7 +1236,7 @@ def main():
     p.add_argument("--breite", type=int, default=4056, help="Kamera-Auflösung (Standard: volle Auflösung für das 100-mm-Objektiv)")
     p.add_argument("--hoehe", type=int, default=3040, help="Kamera-Auflösung (Standard: volle Auflösung)")
     p.add_argument("--mittelung", type=int, default=3)
-    p.add_argument("--laser-pin", type=int, default=17, help="GPIO des Ziel-Lasers (0 = kein Laser)")
+    p.add_argument("--laser-pin", type=int, default=0, help="GPIO eines Ziel-Lasers, z. B. 17 (Standard 0 = kein Laser)")
     a = p.parse_args()
     if a.lokal:
         from stand import Stand

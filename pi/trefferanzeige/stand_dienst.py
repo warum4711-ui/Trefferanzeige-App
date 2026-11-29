@@ -169,7 +169,7 @@ def main():
     p.add_argument("--drehen", type=int, default=0, choices=[0, 90, 180, 270])
     p.add_argument("--mittelung", type=int, default=3)
     p.add_argument("--port", type=int, default=8081)
-    p.add_argument("--laser-pin", type=int, default=17, help="GPIO des Ziel-Lasers (0 = kein Laser)")
+    p.add_argument("--laser-pin", type=int, default=0, help="GPIO eines Ziel-Lasers, z. B. 17 (Standard 0 = kein Laser)")
     a = p.parse_args()
     try:
         quelle = ta.Bildquelle(a.quelle, a.breite, a.hoehe, a.mittelung, drehen=a.drehen)
