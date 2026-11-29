@@ -418,6 +418,9 @@ class StandFern:
     def nullstellen(self):
         return self._post("/s/nullstellen")
 
+    def laser(self, an):
+        return self._post("/s/laser", {"an": bool(an)})
+
     def einstellungen(self, kaliber, schwelle):
         return self._post("/s/einstellungen", {"kaliber": kaliber, "schwelle": schwelle})
 
@@ -659,6 +662,8 @@ class Ablauf:
                 "status": st.status, "bereit": st.bereit, "version": st.version,
                 "zonen_fehlen": st.zonen_fehlen, "fokus": st.fokus_wert,
                 "kaliber_hinweis": st._feld("kaliber_hinweis", ""),
+                "laser": bool(st._feld("laser", False)), "laser_verfuegbar": bool(st._feld("laser_verfuegbar", False)),
+                "laser_rest": st._feld("laser_rest", 0),
             }
 
 
@@ -950,6 +955,12 @@ def baue_app(daten_dir=DATEN, staende=None):
         d = ablauf_oder_404(nr).stand.roh_get("/s/live.jpg?b=%d" % int(request.args.get("b", 1100)))
         return jpg(d or _platzhalter_jpeg("Stand %s nicht erreichbar" % nr))
 
+    @app.route("/api/s/<nr>/laser", methods=["POST"])
+    def laser(nr):
+        d = request.get_json(silent=True, force=True) or {}
+        r = ablauf_oder_404(nr).stand.laser(d.get("an"))
+        return jsonify(r or {"ok": False})
+
     @app.route("/api/s/<nr>/kamerabild.jpg")
     def kamerabild(nr):
         """Kamerabild in voller Auflösung zum Herunterladen (Schärfe prüfen, zur Auswertung einschicken)."""
@@ -1225,6 +1236,7 @@ def main():
     p.add_argument("--breite", type=int, default=4056, help="Kamera-Auflösung (Standard: volle Auflösung für das 100-mm-Objektiv)")
     p.add_argument("--hoehe", type=int, default=3040, help="Kamera-Auflösung (Standard: volle Auflösung)")
     p.add_argument("--mittelung", type=int, default=3)
+    p.add_argument("--laser-pin", type=int, default=17, help="GPIO des Ziel-Lasers (0 = kein Laser)")
     a = p.parse_args()
     if a.lokal:
         from stand import Stand
@@ -1236,7 +1248,8 @@ def main():
             print("FEHLER Kamera:", e)
             quelle = KeineKamera("Kamera nicht gefunden – Strom ab, Kamerakabel an beiden Enden prüfen, "
                                  "dann neu starten (%s)" % str(e)[:80])
-        st = Stand(quelle)
+        from stand import Laser
+        st = Stand(quelle, laser=Laser(a.laser_pin))
         threading.Thread(target=lambda: baue_stand_app(st).run(host="127.0.0.1", port=8081, threaded=True),
                          daemon=True).start()
         pfad = os.path.join(a.daten, "staende.json")

@@ -14,9 +14,44 @@ import numpy as np
 import trefferanzeige as ta
 
 
+class Laser:
+    """Ziel-Laser am Kamerastativ, geschaltet über einen GPIO-Pin (über Transistor, siehe Anleitung).
+    pin=0 oder kein GPIO vorhanden (z. B. am PC): Laser nicht verfügbar, alle Aufrufe tun nichts."""
+
+    def __init__(self, pin=17):
+        self.pin = pin
+        self.dev = None
+        self.fehler = None
+        if not pin:
+            self.fehler = "abgeschaltet"
+            return
+        try:
+            from gpiozero import OutputDevice
+            self.dev = OutputDevice(pin, active_high=True, initial_value=False)
+        except Exception as e:
+            self.fehler = str(e)[:120]
+
+    @property
+    def verfuegbar(self):
+        return self.dev is not None
+
+    def setzen(self, an):
+        if self.dev is not None:
+            try:
+                self.dev.on() if an else self.dev.off()
+            except Exception as e:  # pragma: no cover
+                self.fehler = str(e)[:120]
+
+
 class Stand:
-    def __init__(self, quelle, kaliber=9.0, schwelle=28, pause_s=0.3, neu_nach=8):
+    LASER_MAX_S = 120          # Laser schaltet spätestens nach 2 Minuten selbst ab
+    LASER_NACHLAUF_S = 1.5     # so lange nach dem Ausschalten noch keine Auswertung (letztes Bild mit Punkt)
+
+    def __init__(self, quelle, kaliber=9.0, schwelle=28, pause_s=0.3, neu_nach=8, laser=None):
         self.quelle = quelle  # Objekt mit .bild() -> BGR-Bild oder None
+        self.laser = laser if laser is not None else Laser(0)
+        self._laser_bis = 0.0      # >0: Laser an bis zu diesem Zeitpunkt
+        self._laser_aus = 0.0      # Zeitpunkt des letzten Ausschaltens
         self.lock = threading.RLock()
         self.kaliber = kaliber
         self.erk = ta.Treffererkennung(kaliber, schwelle, max(6, schwelle // 3))
@@ -45,8 +80,28 @@ class Stand:
             self.neue_scheibe()
             self._belichtung_neu = True   # bei jedem Start eines Trainings/Matches Belichtung neu messen
 
+    # ------------------------------------------------------------ Ziel-Laser
+    @property
+    def laser_an(self):
+        return self._laser_bis > 0
+
+    def laser_setzen(self, an):
+        """Laser zum Ausrichten ein/aus. Solange er leuchtet, ruht die Treffererkennung
+        (der rote Punkt auf der Scheibe würde sonst als Treffer gezählt)."""
+        with self.lock:
+            if an and self.laser.verfuegbar:
+                self.laser.setzen(True)
+                self._laser_bis = time.time() + self.LASER_MAX_S
+            elif self._laser_bis:
+                self.laser.setzen(False)
+                self._laser_bis = 0.0
+                self._laser_aus = time.time()
+                self.status = "bereit" if self.M is not None else "Suche Scheibe ..."
+            self.version += 1
+
     def neue_scheibe(self):
         """Scheibe neu suchen und Referenz neu aufnehmen; Trefferliste leeren."""
+        self.laser_setzen(False)
         with self.lock:
             self.M = None
             self.ref = None
@@ -62,6 +117,9 @@ class Stand:
         """Scheibe bleibt erkannt, das aktuelle Bild wird neue Referenz: alle bisher sichtbaren Löcher
         (alte Einschüsse, Fehlerkennungen) zählen nicht mehr, nur neue Löcher werden gewertet.
         Die bisherige Trefferliste wird verworfen (nicht gespeichert)."""
+        if self.laser_an:
+            self.laser_setzen(False)
+            time.sleep(self.LASER_NACHLAUF_S)   # Referenz nicht mit Laserpunkt aufnehmen
         with self.lock:
             if self.M is None or self.letztes_bild is None:
                 self.neue_scheibe()
@@ -199,6 +257,12 @@ class Stand:
                 print("Belichtung:", e)
             with self.lock:
                 self.letztes_bild = bild
+                if self._laser_bis and time.time() > self._laser_bis:
+                    self.laser_setzen(False)       # Sicherheitsabschaltung
+                if self._laser_bis or t_aufnahme < self._laser_aus + self.LASER_NACHLAUF_S:
+                    self.status = "Laser an – Erkennung pausiert" if self._laser_bis else self.status
+                    time.sleep(self.pause_s)
+                    continue                       # Laserpunkt nicht als Treffer werten
                 if self.M is None and t_aufnahme < self._reset_zeit + 0.3:
                     continue  # Bild stammt noch von vor dem Scheibenwechsel
                 try:

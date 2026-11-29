@@ -9,6 +9,7 @@ zur Verfügung. Eine eigene Bedienung hat der Stand-Pi nicht.
     python3 stand_dienst.py --drehen 90        # Kamera hochkant (PPC)
 """
 import argparse
+import time
 import logging
 logging.getLogger("werkzeug").setLevel(logging.WARNING)  # keine Zeile pro Abfrage im Protokoll
 import os
@@ -28,6 +29,8 @@ def stand_zustand(st):
             "key": st.key, "bereit": st.bereit, "status": st.status, "version": st.version,
             "kanon": [W, H], "zonen_fehlen": st.zonen is None and st.sch["typ"] == "zonen",
             "fokus": round(st.fokus_wert), "erfassen": st.erfassen, "kaliber_hinweis": st.erk.kaliber_hinweis(),
+            "laser": st.laser_an, "laser_verfuegbar": st.laser.verfuegbar,
+            "laser_rest": max(0, round(st._laser_bis - time.time())) if st._laser_bis else 0,
             "treffer": [{k: t.get(k) for k in ("x", "y", "wert", "hand", "knapp", "wert_fix")}
                         for t in st.treffer],
         }
@@ -79,6 +82,8 @@ def baue_stand_app(st):
             st.neue_scheibe()
         elif aktion == "nullstellen":
             st.nullstellen()
+        elif aktion == "laser":
+            st.laser_setzen(bool(d.get("an")))
         elif aktion == "modus":
             if "erfassen" in d:
                 st.erfassen = bool(d["erfassen"])
@@ -164,6 +169,7 @@ def main():
     p.add_argument("--drehen", type=int, default=0, choices=[0, 90, 180, 270])
     p.add_argument("--mittelung", type=int, default=3)
     p.add_argument("--port", type=int, default=8081)
+    p.add_argument("--laser-pin", type=int, default=17, help="GPIO des Ziel-Lasers (0 = kein Laser)")
     a = p.parse_args()
     try:
         quelle = ta.Bildquelle(a.quelle, a.breite, a.hoehe, a.mittelung, drehen=a.drehen)
@@ -172,7 +178,8 @@ def main():
         from zentrale import KeineKamera
         quelle = KeineKamera("Kamera nicht gefunden – Strom ab, Kamerakabel an beiden Enden prüfen, "
                              "dann neu starten (%s)" % str(e)[:80])
-    st = Stand(quelle)
+    from stand import Laser
+    st = Stand(quelle, laser=Laser(a.laser_pin))
     print("Stand-Dienst auf Port %d" % a.port)
     baue_stand_app(st).run(host="0.0.0.0", port=a.port, threaded=True)
 

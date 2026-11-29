@@ -328,7 +328,7 @@ table.erg tr.klick:active{background:#24324a}
     <img id="livebild" style="max-height:100%;max-width:100%;border-radius:12px;background:#000;object-fit:contain"></div>
   <div class="dim">Gelbes Kreuz = Bildmitte: Scheibe dorthin drehen. Grüner Rahmen = Scheibe erkannt.</div>
   <div class="fuss"><button onclick="liveStop()">◀ Zurück</button>
-    <div class="rechts" style="display:flex;gap:12px"><button onclick="kamerabildSpeichern()">📸 Kamerabild speichern</button><button onclick="liveStop(true)">🔍 Fokus-Hilfe</button></div></div>
+    <div class="rechts" style="display:flex;gap:12px"><button id="laser-knopf" style="display:none" onclick="laserUmschalten()">🔴 Laser ein</button><button onclick="kamerabildSpeichern()">📸 Kamerabild speichern</button><button onclick="liveStop(true)">🔍 Fokus-Hilfe</button></div></div>
 </div>
 
 <!-- ===================== Fokus ===================== -->
@@ -1018,12 +1018,20 @@ function liveStart(zurueck){
   const img = $('livebild'); img.onload = img.onerror = () => { liveLaedt = false; };
   const takt = async () => {
     if (!liveLaedt){ liveLaedt = true; img.src = `/api/s/${S}/live.jpg?b=1280&t=` + Date.now(); }
-    try { const z = await get(`/api/s/${S}/zustand`); $('live-status').textContent = z.bereit ? 'Scheibe erkannt' : z.status;
-          $('live-status').className = 'badge ' + (z.bereit ? 'ok' : ''); } catch(e){}
+    try { const z = await get(`/api/s/${S}/zustand`); Z = z;
+          $('live-status').textContent = z.laser ? '🔴 Laser an – Erkennung pausiert' : (z.bereit ? 'Scheibe erkannt' : z.status);
+          $('live-status').className = 'badge ' + (z.laser ? 'warn' : z.bereit ? 'ok' : '');
+          const k = $('laser-knopf'); k.style.display = z.laser_verfuegbar ? '' : 'none';
+          k.textContent = z.laser ? `⚫ Laser aus (${z.laser_rest} s)` : '🔴 Laser ein'; k.className = z.laser ? 'warn' : ''; } catch(e){}
   };
   takt(); liveT = setInterval(takt, 600);
 }
-function liveStop(fokus){ clearInterval(liveT); if (fokus){ zeige('s-fokus'); fokusStart(); } else zeige(liveZurueck); }
+async function laserUmschalten(){
+  const an = !(Z && Z.laser);
+  const r = await post(`/api/s/${S}/laser`, {an});
+  if (r && r.ok === false) toast(r.fehler || 'Laser nicht erreichbar');
+}
+function liveStop(fokus){ clearInterval(liveT); if (Z && Z.laser) post(`/api/s/${S}/laser`, {an:false}); if (fokus){ zeige('s-fokus'); fokusStart(); } else zeige(liveZurueck); }
 let zonenWert=10, zonenT=null, zonenKey='ppc';
 async function zonenStart(k){
   zonenKey=k;
