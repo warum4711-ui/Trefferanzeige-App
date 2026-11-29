@@ -43,7 +43,7 @@ Jede Speicherkarte wie in der Anleitung (Teil 1, Schritt 2) mit dem Raspberry Pi
 ```bash
 sudo apt update && sudo apt full-upgrade -y
 sudo apt install -y python3-opencv python3-picamera2 python3-numpy python3-flask \
-                    python3-openpyxl python3-xlrd unzip
+                    python3-openpyxl python3-xlrd python3-gpiozero python3-lgpio unzip
 wget -O ~/trefferanzeige.zip https://github.com/warum4711-ui/Trefferanzeige-App/releases/latest/download/trefferanzeige.zip
 cd ~ && unzip -o trefferanzeige.zip
 ```
