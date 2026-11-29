@@ -415,6 +415,9 @@ class StandFern:
     def neue_scheibe(self):
         return self._post("/s/neue_scheibe")
 
+    def nullstellen(self):
+        return self._post("/s/nullstellen")
+
     def einstellungen(self, kaliber, schwelle):
         return self._post("/s/einstellungen", {"kaliber": kaliber, "schwelle": schwelle})
 
@@ -428,9 +431,9 @@ class StandFern:
         except (urllib.error.URLError, OSError):
             return _platzhalter_jpeg("Stand %s nicht erreichbar" % self.nr, breite)
 
-    def roh_get(self, pfad):
+    def roh_get(self, pfad, timeout=3):
         try:
-            return self._get(pfad)
+            return self._get(pfad, timeout=timeout)
         except (urllib.error.URLError, OSError):
             return None
 
@@ -947,6 +950,16 @@ def baue_app(daten_dir=DATEN, staende=None):
         d = ablauf_oder_404(nr).stand.roh_get("/s/live.jpg?b=%d" % int(request.args.get("b", 1100)))
         return jpg(d or _platzhalter_jpeg("Stand %s nicht erreichbar" % nr))
 
+    @app.route("/api/s/<nr>/kamerabild.jpg")
+    def kamerabild(nr):
+        """Kamerabild in voller Auflösung zum Herunterladen (Schärfe prüfen, zur Auswertung einschicken)."""
+        d = ablauf_oder_404(nr).stand.roh_get("/s/roh.jpg", timeout=20)
+        if not d:
+            return Response("Kein Kamerabild", status=503)
+        name = "Kamerabild-Stand%s-%s.jpg" % (nr, dt.datetime.now().strftime("%Y-%m-%d_%H-%M"))
+        return Response(d, mimetype="image/jpeg",
+                        headers={"Content-Disposition": "attachment; filename=" + name, "Cache-Control": "no-store"})
+
     @app.route("/api/s/<nr>/fokus.jpg")
     def fokus(nr):
         d = ablauf_oder_404(nr).stand.roh_get("/s/fokus.jpg")
@@ -983,6 +996,12 @@ def baue_app(daten_dir=DATEN, staende=None):
             if d.get("speichern"):
                 ab.training_speichern()
             ab.stand.neue_scheibe()
+        elif aktion == "nullstellen":
+            # vorhandene Löcher/Fehlerkennungen verwerfen, nur neue Löcher werten (nichts speichern)
+            with ab.lock:
+                ab._cache = []
+                ab._sperre_bis = time.time() + 3.0
+            ab.stand.nullstellen()
         elif aktion == "training_ende":
             info = {"sitzung": ab.sitzung, "bewerb": ab.bewerb, "name": anzeigename(ab.schuetze),
                     "stamm": bool((ab.schuetze or {}).get("stamm"))}

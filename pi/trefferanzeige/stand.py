@@ -58,6 +58,23 @@ class Stand:
             self._reset_zeit = time.time()
             self.version += 1
 
+    def nullstellen(self):
+        """Scheibe bleibt erkannt, das aktuelle Bild wird neue Referenz: alle bisher sichtbaren Löcher
+        (alte Einschüsse, Fehlerkennungen) zählen nicht mehr, nur neue Löcher werden gewertet.
+        Die bisherige Trefferliste wird verworfen (nicht gespeichert)."""
+        with self.lock:
+            if self.M is None or self.letztes_bild is None:
+                self.neue_scheibe()
+                return False
+            self.ref_bgr = self._kanon(self.letztes_bild)
+            self.ref = cv2.cvtColor(self.ref_bgr, cv2.COLOR_BGR2GRAY)
+            self.treffer = []
+            self.kandidat = None
+            self.stoerung = 0
+            self.status = "bereit"
+            self.version += 1
+            return True
+
     def belichtung_pruefen(self):
         """Beim nächsten Durchlauf Belichtung neu messen (z. B. Licht wurde nach dem Einschalten aufgedreht)."""
         self._belichtung_neu = True
@@ -300,6 +317,14 @@ class Stand:
         crop = bild[y0:y0 + ch, x0:x0 + cw].copy()
         self.fokus_wert = ta.schaerfe(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY))
         return cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+    def roh_jpeg(self):
+        """Unverändertes Kamerabild in voller Auflösung (zum Einschicken / Prüfen der Schärfe)."""
+        with self.lock:
+            bild = self.letztes_bild
+        if bild is None:
+            return None
+        return cv2.imencode(".jpg", bild, [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tobytes()
 
     def zonen_jpeg(self, zonen, breite=1100):
         with self.lock:

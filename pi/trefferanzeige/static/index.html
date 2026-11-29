@@ -328,7 +328,7 @@ table.erg tr.klick:active{background:#24324a}
     <img id="livebild" style="max-height:100%;max-width:100%;border-radius:12px;background:#000;object-fit:contain"></div>
   <div class="dim">Gelbes Kreuz = Bildmitte: Scheibe dorthin drehen. Grüner Rahmen = Scheibe erkannt.</div>
   <div class="fuss"><button onclick="liveStop()">◀ Zurück</button>
-    <div class="rechts"><button onclick="liveStop(true)">🔍 Fokus-Hilfe</button></div></div>
+    <div class="rechts" style="display:flex;gap:12px"><button onclick="kamerabildSpeichern()">📸 Kamerabild speichern</button><button onclick="liveStop(true)">🔍 Fokus-Hilfe</button></div></div>
 </div>
 
 <!-- ===================== Fokus ===================== -->
@@ -343,7 +343,7 @@ table.erg tr.klick:active{background:#24324a}
       <button onclick="fokusMax=0">Maximum zurücksetzen</button>
     </div>
   </div>
-  <div class="fuss"><button onclick="fokusStop();zeige('s-einst')">◀ Fertig</button></div>
+  <div class="fuss"><button onclick="fokusStop();zeige('s-einst')">◀ Fertig</button><div class="rechts"><button onclick="kamerabildSpeichern()">📸 Kamerabild speichern</button></div></div>
 </div>
 
 <!-- ===================== Zonen ===================== -->
@@ -624,13 +624,15 @@ function zeichneTasten(z, korr){
     if (!markiert && markiert!==0) t += `<div class="raster r2">
       <button class="acc" onclick="neueScheibeTraining()">Neue Scheibe</button>
       <button class="${setzModus?'warn':''}" onclick="setzModus=!setzModus;markiert=null;tastenSig='';zeichneLauf(Z)">${setzModus?'Korrektur aus':'Korrigieren'}</button></div>
+      <button onclick="nullstellen()">↺ Auf Null stellen (vorhandene Löcher ignorieren)</button>
       ${z.schuetze ? `<div class="raster r2"><button onclick="analyseOeffnen({name:Z.schuetze, bewerb:Z.bewerb, stand:S, zurueck:'s-lauf'})">📈 Analyse</button><button onclick="trainingEnde()">Beenden</button></div>`
                    : `<button onclick="trainingEnde()">Beenden</button>`}`;
   } else if (z.phase==='bereit'){
     t += `<button class="gross ok" onclick="post('/api/s/${S}/lauf/serie_start')">START ${z.probe?'Probe':esc(z.abschnitt_name)}</button>
           <button class="bad klein" onclick="frage('Match auf Stand ${S} wirklich abbrechen?','Abbrechen',()=>post('/api/s/${S}/lauf/abbrechen'))">Match abbrechen</button>`;
   } else if (z.phase==='vorbereitung' || z.phase==='laeuft'){
-    t += `<button class="warn" onclick="post('/api/s/${S}/lauf/serie_ende')">Serie beenden → Korrektur</button>`;
+    t += `<button class="warn" onclick="post('/api/s/${S}/lauf/serie_ende')">Serie beenden → Korrektur</button>
+          <button class="klein" onclick="nullstellen()">↺ Auf Null stellen</button>`;
   } else if (z.phase==='korrektur' && markiert==null){
     t += `<div class="dim">Treffer prüfen: tippen zum Ändern/Löschen, ins Leere tippen für fehlenden Treffer (z. B. Loch in Loch).</div>
           <button class="gross ok" onclick="markiert=null;post('/api/s/${S}/lauf/bestaetigen')">✔ Serie bestätigen</button>`;
@@ -664,6 +666,13 @@ function neueScheibeTraining(){
   const speichern = !!Z.schuetze && Z.treffer.length>0;
   post(`/api/s/${S}/lauf/neue_scheibe`,{speichern}).then(()=>{ markiert=null; toast(speichern?'Scheibe gespeichert – neue Scheibe wird gesucht':'Neue Scheibe wird gesucht'); });
 }
+function nullstellen(){
+  const n = Z && Z.treffer ? Z.treffer.length : 0;
+  const los = () => post(`/api/s/${S}/lauf/nullstellen`).then(()=>{ markiert=null; setzModus=false; tastenSig=''; toast('Auf Null gestellt – nur neue Löcher werden gewertet'); });
+  if (n) frage(`${n} Treffer verwerfen? Alle Löcher, die jetzt in der Scheibe sind, werden ab sofort ignoriert. Nichts wird gespeichert.`, 'Auf Null stellen', los);
+  else los();
+}
+function kamerabildSpeichern(){ window.location = `/api/s/${S}/kamerabild.jpg?t=` + Date.now(); toast('Kamerabild wird gespeichert (Ordner „Downloads“)'); }
 function trainingEnde(){
   post(`/api/s/${S}/lauf/training_ende`,{speichern: !!Z.schuetze && Z.treffer.length>0}).then(r=>{
     if (r.name) analyseOeffnen({name:r.name, bewerb:r.bewerb, sitzung:r.sitzung, zurueck:'s-start'});

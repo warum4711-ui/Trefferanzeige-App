@@ -63,6 +63,13 @@ def baue_stand_app(st):
     def fokus():
         return jpg(st.fokus_jpeg())
 
+    @app.route("/s/roh.jpg")
+    def roh():
+        d = st.roh_jpeg()
+        if d is None:
+            return Response("kein Kamerabild", status=503)
+        return jpg(d)
+
     @app.route("/s/<aktion>", methods=["POST"])
     def aktion(aktion):
         d = request.get_json(silent=True, force=True) or {}
@@ -70,6 +77,8 @@ def baue_stand_app(st):
             st.set_scheibe(d["key"])
         elif aktion == "neue_scheibe":
             st.neue_scheibe()
+        elif aktion == "nullstellen":
+            st.nullstellen()
         elif aktion == "modus":
             if "erfassen" in d:
                 st.erfassen = bool(d["erfassen"])
